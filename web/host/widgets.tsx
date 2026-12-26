@@ -21,10 +21,12 @@ export function IconButton({ icon, label, onClick, className = '', disabled, pre
 }
 
 /** Aufklappmenü. Schließt sich bei Auswahl, Escape und Klick daneben. */
-export function Menu({ label, icon = 'more', text, className = '', children }: {
+export function Menu({ label, icon = 'more', text, className = '', two, children }: {
   label: string;
   icon?: IconName;
   text?: string;
+  /** Zwei Spalten für lange Listen */
+  two?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -36,6 +38,7 @@ export function Menu({ label, icon = 'more', text, className = '', children }: {
     Object.assign(menu.style, {
       top: above ? 'auto' : `${r.bottom + 6}px`,
       bottom: above ? `${innerHeight - r.top + 6}px` : 'auto',
+      maxHeight: `${(above ? r.top : innerHeight - r.bottom) - 14}px`,
       left: r.left < innerWidth / 2 ? `${r.left}px` : 'auto',
       right: r.left < innerWidth / 2 ? 'auto' : `${innerWidth - r.right}px`,
       transformOrigin: `${above ? 'bottom' : 'top'} ${r.left < innerWidth / 2 ? 'left' : 'right'}`,
@@ -50,7 +53,7 @@ export function Menu({ label, icon = 'more', text, className = '', children }: {
       <div
         id={id}
         popover="auto"
-        className="menu"
+        className={`menu ${two ? 'two' : ''}`}
         role="group"
         aria-label={label}
         onBeforeToggle={(e) => e.newState === 'open' && place(e.currentTarget)}

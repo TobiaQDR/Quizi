@@ -6,6 +6,7 @@ import { Areas, PinImage, placed } from '../common/PinImage.tsx';
 import { GLIDE, reducedMotion, smoothly, useGlidingList } from '../common/motion.ts';
 import { Count, formatNumber, Icon, MediaBox, Shape, SHAPE_NAMES, TimeBar, useRemaining } from '../common/ui.tsx';
 import { socket } from './api.ts';
+import { Cloud } from './Cloud.tsx';
 import { Podium } from './Podium.tsx';
 import { playEnd, playJoin, playTick, sound } from './sounds.ts';
 import { rememberMode, startGame } from './startGame.ts';
@@ -46,6 +47,7 @@ export function Play({ game, connection }: { game: HostState; connection?: Conne
           <h1 className="morph-question">{game.question!.text}</h1>
           <p className="tags">
             {game.question!.type === 'multi' && <span>Alle richtigen wählen</span>}
+            {game.question!.multiple && <span>Mehrere möglich</span>}
             {game.question!.points !== 1 && <span>{game.question!.points === 2 ? 'Doppelte Punkte' : 'Ohne Punkte'}</span>}
           </p>
           <TimeBar remaining={remaining} duration={game.durationMs} />
@@ -236,6 +238,8 @@ interface StageProps {
 export function QuestionStage({ question: q, reveal, playerCount = 0, answered = 0, remaining, duration, live = false }: StageProps) {
   const order = reveal && q.type === 'puzzle' ? reveal.correct : q.choices.map((_, i) => i);
   const most = Math.max(1, ...(reveal?.counts ?? []));
+  const right = (i: number) => reveal!.correct.includes(i);
+  const wrong = (i: number) => q.type !== 'poll' && !right(i);
   return (
     <main className="question-stage">
       <h1 className={live ? 'morph-question' : ''}>{q.text || 'Frage'}</h1>
@@ -254,18 +258,18 @@ export function QuestionStage({ question: q, reveal, playerCount = 0, answered =
             {!reveal && <MediaBox audio={q.audio} play={live && !q.mediaFirst} />}
           </div>
         ) : reveal?.text ? (
-          <ul className="typed" aria-label="Andere Antworten">
-            {reveal.text.wrong.map((w, i) => <li key={w.text} style={{ animationDelay: `${150 + i * 60}ms` }}>{w.text}{w.count > 1 && <b className="num">{w.count}</b>}</li>)}
-          </ul>
+          <Typed wrong={reveal.text.wrong} />
+        ) : reveal?.words ? (
+          <Cloud words={reveal.words} />
         ) : !reveal ? (
           <MediaBox media={q.media} audio={q.audio} play={live && !q.mediaFirst} />
         ) : reveal.counts.length > 0 ? (
           <div className="chart" role="img" aria-label={reveal.counts.map((n, i) => `${q.choices[i]?.text || SHAPE_NAMES[i]}: ${n}`).join(', ')}>
             {reveal.counts.map((n, i) => (
-              <div key={i} className={`c${i} ${reveal.correct.includes(i) ? '' : 'dim'}`}>
+              <div key={i} className={`c${i} ${wrong(i) ? 'dim' : ''}`}>
                 <span className="num">{n}</span>
                 <div className="space"><div className="column" style={{ height: `${(n / most) * 100}%`, animationDelay: `${150 + i * 70}ms` }} /></div>
-                <span className="foot">{reveal.correct.includes(i) ? <Icon name="check" /> : <Shape index={i} />}</span>
+                <span className="foot">{right(i) ? <Icon name="check" /> : <Shape index={i} />}</span>
               </div>
             ))}
           </div>
@@ -275,7 +279,9 @@ export function QuestionStage({ question: q, reveal, playerCount = 0, answered =
         {live && !reveal && <div className="count answered num"><b><Beat value={answered} when={(n) => n > 0} /></b><small>von {playerCount}<br />Antworten</small></div>}
       </div>
       {!reveal && live && <TimeBar remaining={remaining} duration={duration} />}
-      {q.type === 'text' || q.type === 'pin' ? (
+      {q.type === 'cloud' ? (
+        !reveal && <p className="prompt"><Icon name="cloud" />Wort eintippen</p>
+      ) : q.type === 'text' || q.type === 'pin' ? (
         reveal ? (
           <p className="tile c3 found"><Icon name="check" /><span className="text">{reveal.text?.solution}</span><span className="num">{reveal.correctPlayers}&nbsp;/&nbsp;{playerCount}</span></p>
         ) : (
@@ -286,16 +292,39 @@ export function QuestionStage({ question: q, reveal, playerCount = 0, answered =
       ) : (
         <ol className={`answers ${live && !reveal ? 'fresh' : ''} ${reveal && q.type === 'puzzle' ? 'in-order' : ''}`}>
           {order.map((i, pos) => (
-            <li key={i} style={live ? { viewTransitionName: `answer-${i}` } : undefined} className={`tile c${i} ${reveal && q.type !== 'puzzle' && !reveal.correct.includes(i) ? 'dim' : ''}`}>
+            <li key={i} style={live ? { viewTransitionName: `answer-${i}` } : undefined} className={`tile c${i} ${reveal && q.type !== 'puzzle' && wrong(i) ? 'dim' : ''}`}>
               {reveal && q.type === 'puzzle' ? <b className="num">{pos + 1}</b> : <Shape index={i} />}
               {q.choices[i]!.image && <img src={q.choices[i]!.image} alt={q.choices[i]!.text ? '' : `Bild ${i + 1}`} />}
               <span className="text">{q.choices[i]!.text}</span>
-              {reveal && q.type !== 'puzzle' && reveal.correct.includes(i) && <><Icon name="check" /><span className="sr">richtig</span></>}
+              {reveal && q.type !== 'puzzle' && right(i) && <><Icon name="check" /><span className="sr">richtig</span></>}
             </li>
           ))}
         </ol>
       )}
     </main>
+  );
+}
+
+/** Falsche Eingaben. Die Schrift schrumpft, bis auch viele lange auf den Bildschirm passen. */
+function Typed({ wrong }: { wrong: NonNullable<Reveal['text']>['wrong'] }) {
+  const list = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    const box = list.current!;
+    const fit = () => {
+      for (let size = 1; size > 0.3; size -= 0.05) {
+        box.style.setProperty('--fit', String(size));
+        if (box.scrollHeight <= box.parentElement!.clientHeight) break;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box.parentElement!);
+    return () => observer.disconnect();
+  }, [wrong]);
+  return (
+    <ul ref={list} className="typed" aria-label="Andere Antworten">
+      {wrong.map((w, i) => <li key={w.text} style={{ animationDelay: `${150 + i * 60}ms` }}>{w.text}{w.count > 1 && <b className="num">{w.count}</b>}</li>)}
+    </ul>
   );
 }
 

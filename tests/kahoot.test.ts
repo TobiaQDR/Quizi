@@ -27,6 +27,9 @@ const raw = {
     { type: 'content', title: 'Folie', description: 'Text &amp; mehr' },
     { ...base, type: 'pin_it', question: 'Wo?', image: 'https://media.kahoot.it/x', imageMetadata: { width: 2000, height: 1000 }, choiceShapes: [{ type: 'ellipse', x: 1000, y: 500, radiusX: 200, radiusY: 100 }, { type: 'polygon', points: [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 0, y: 1100 }] }] },
     { ...base, type: 'drop_pin', question: 'Wo wohnst du?' },
+    { ...base, type: 'survey', question: 'Umfrage', choices: [a('1', true), a('2', true)] },
+    { ...base, type: 'multiple_select_poll', question: 'Mehrere', choices: [a('1', true), a('2', true)] },
+    { ...base, type: 'word_cloud', question: 'Wolke' },
   ],
 };
 
@@ -44,8 +47,10 @@ describe('Kahoot-Import', () => {
   const q = m.questions.map((x) => x.question);
 
   it('ordnet die Typen zu und nennt Übersprungenes', () => {
-    expect(q.map((x) => x.type)).toEqual(['quiz', 'truefalse', 'multi', 'puzzle', 'slider', 'quiz', 'text', 'slide', 'pin']);
-    expect(q.slice(1, 8).flatMap(questionProblems)).toEqual([]);
+    expect(q.map((x) => x.type)).toEqual(['quiz', 'truefalse', 'multi', 'puzzle', 'slider', 'quiz', 'text', 'slide', 'pin', 'poll', 'poll', 'cloud']);
+    expect(q.slice(9).map((x) => x.multiple)).toEqual([undefined, true, undefined]);
+    expect(q.slice(9).flatMap((x) => x.choices.map((y) => y.correct))).toEqual([false, false, false, false]);
+    expect([...q.slice(1, 8), ...q.slice(9)].flatMap(questionProblems)).toEqual([]);
     expect(m.notes).toEqual(['Frage 10 „Wo wohnst du?“: übersprungen (Pin ohne Lösung)']);
   });
   it('übernimmt Texte, Zeiten, Punkte, Bilder und Videos', () => {

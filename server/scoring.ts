@@ -20,7 +20,7 @@ export function speedFactor(elapsedMs: number, limitMs: number): number {
 }
 
 /** Groß- und Kleinschreibung, Satzzeichen, Leerzeichen und Akzente sind egal. */
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text.normalize('NFC').toLowerCase()
     .replaceAll('ß', 'ss').replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue')
     .normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '');
@@ -94,6 +94,8 @@ export function scoreAnswer(q: Question, value: AnswerValue, elapsedMs: number):
       if (typeof value !== 'object' || Array.isArray(value) || !q.pin?.some((area) => inArea(value, area))) return WRONG;
       return { correct: true, points: Math.round(speed * MAX_POINTS * q.points) };
     }
+    case 'poll':
+    case 'cloud':
     case 'slide':
       return WRONG;
     case 'slider': {

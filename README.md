@@ -10,6 +10,10 @@ Aus dem Projektordner startet `Quiz starten.bat` den aktuellen Stand im Browser.
 
 Quizze liegen in `%APPDATA%\Quizi\quizzes`, getrennt vom Programm. Backup: diesen Ordner kopieren.
 
+## Hell und dunkel
+
+Quizi folgt der Einstellung des Geräts, auch auf den Handys. Für den PC lässt sich das Design in der Übersicht unter „…“, „Einstellungen“ fest wählen, zum Beispiel hell für den Beamer.
+
 ## Bilder- und GIF-Suche
 
 In der Übersicht unter „…“, „Einstellungen“ einschalten. Beide Dienste sind kostenlos, brauchen aber einen eigenen Schlüssel. Er liegt in `%APPDATA%\Quizi\settings.json` und wird weder exportiert noch mitgepackt.
@@ -38,6 +42,7 @@ Alle Regeln stehen in `server/scoring.ts`.
 | Reihenfolge | wie Single Choice, nur wenn alles stimmt |
 | Antwort eintippen | wie Single Choice; Schreibweise egal, ab 5 Zeichen ein Tippfehler erlaubt, ab 10 zwei, Zahlen müssen stimmen |
 | Pin setzen | wie Single Choice, wenn der Pin im markierten Bereich liegt |
+| Umfrage, Wortwolke | keine Punkte, die Serie bleibt bestehen; danach keine Rangliste |
 | Info-Folie | keine Punkte, zählt nicht als Frage |
 | Schätzfrage | 80 % Genauigkeit, 20 % Geschwindigkeit, außerhalb der Toleranz 0 |
 
@@ -54,7 +59,7 @@ Benötigt Node 24 oder neuer.
 | `npm run check`, `npm test` | Typen und Tests |
 | `node scripts/e2e.ts` | Durchlauf im echten Browser (Edge) |
 | `node scripts/avatars.ts` | Spielerbilder aus `shared/avatars.ts` neu zusammenstellen |
-| `node scripts/e2e-types.ts` | Antwort eintippen, Pin setzen und Info-Folie im Browser |
+| `node scripts/e2e-types.ts` | Antwort eintippen, Pin setzen, Umfrage, Wortwolke und Info-Folie im Browser |
 | `node scripts/e2e-search.ts` | Bilder- und GIF-Suche mit nachgebauten Diensten |
 | `node scripts/e2e-app.ts` | App-Fenster, Beenden, Doppelklick auf `.quiz` |
 | `node scripts/icon.ts` | Icon-Dateien nach einer Änderung an `web/common/icon.svg` neu erzeugen |

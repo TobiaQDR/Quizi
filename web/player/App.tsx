@@ -194,7 +194,7 @@ function announcement(s: PlayerState, ended: boolean, final: boolean): string {
   if (s.phase === 'intro') return s.question?.text || `Frage ${s.questionNumber}`;
   if (s.phase === 'answering') return s.answered ? 'Antwort ist da!' : 'Jetzt antworten';
   const r = s.result;
-  if (!r) return '';
+  if (!r) return s.phase === 'reveal' ? LOOK_UP : '';
   return `${resultTitle(r)} ${formatNumber(r.points)} Punkte. ${!r.correct && r.solution.length > 0 ? `Richtig: ${r.solution.join(', ')}. ` : ''}${s.rank ? `Platz ${s.rank}` : ''}`;
 }
 
@@ -325,6 +325,7 @@ function Answering({ state }: { state: PlayerState }) {
 
 function Result({ state }: { state: PlayerState }) {
   const r = state.result;
+  if (!r && state.phase === 'reveal') return <Message color={1} icon="eye" title={LOOK_UP} />;
   if (!r) return <Message title="Gleich geht’s weiter" />;
   return (
     <div className={`message block ${r.correct ? 'right' : 'wrong'}`}>

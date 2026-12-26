@@ -1,7 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { SearchSource, Settings } from '../../shared/types.ts';
+import { smoothly } from '../common/motion.ts';
+import { currentTheme, setTheme, type Theme } from '../common/theme.ts';
 import { saveSource, useSettings } from './search.ts';
-import { Dialog, toast, toastError } from './widgets.tsx';
+import { Dialog, Segmented, toast, toastError } from './widgets.tsx';
 
 const SOURCES: Record<SearchSource, { title: string; name: string; signUp: string; steps: [string, string] }> = {
   pixabay: {
@@ -20,8 +22,14 @@ const SOURCES: Record<SearchSource, { title: string; name: string; signUp: strin
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const settings = useSettings();
+  const [theme, choose] = useState(currentTheme);
+  const pick = (next: Theme) => {
+    choose(next);
+    smoothly(() => setTheme(next));
+  };
   return (
     <Dialog title="Einstellungen" onClose={onClose}>
+      <Segmented label="Design" value={theme} options={[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']]} onChange={pick} />
       {settings ? (
         (Object.keys(SOURCES) as SearchSource[]).map((s) => <Source key={s} source={s} value={settings[s]} />)
       ) : (

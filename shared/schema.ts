@@ -51,9 +51,10 @@ export const questionSchema = z.object({
   id: z.string().min(1).max(64),
   /**
    * quiz: eine Antwort antippen, jede richtige zählt. multi: genau alle richtigen auswählen.
-   * text: Antwort eintippen. pin: Stelle im Bild antippen. slide: Folie ohne Frage.
+   * text: Antwort eintippen. pin: Stelle im Bild antippen.
+   * Ohne Wertung: poll: Umfrage. cloud: Wortwolke. slide: Folie ohne Frage.
    */
-  type: z.enum(['quiz', 'multi', 'truefalse', 'puzzle', 'slider', 'text', 'pin', 'slide']),
+  type: z.enum(['quiz', 'multi', 'truefalse', 'puzzle', 'slider', 'text', 'pin', 'poll', 'cloud', 'slide']),
   text: z.string().max(500),
   timeLimit: z.number().int().min(5).max(240),
   points: z.union([z.literal(0), z.literal(1), z.literal(2)]),
@@ -68,6 +69,8 @@ export const questionSchema = z.object({
   accepted: z.array(z.string().max(MAX_TYPED)).max(10).optional(),
   /** pin: richtige Bereiche im Bild */
   pin: z.array(areaSchema).max(20).optional(),
+  /** poll: mehrere Antworten erlaubt */
+  multiple: z.boolean().optional(),
   /** slide: Text unter der Überschrift */
   body: z.string().max(1000).optional(),
 });

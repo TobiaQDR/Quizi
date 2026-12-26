@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  isScored,
   mediaView,
   MAX_CHOICES,
   MAX_TYPED,
@@ -41,7 +42,7 @@ function withType(q: Question, type: QuestionType): Question {
   if (type === 'text') {
     // Aus einer Auswahlfrage werden die richtigen Antworten übernommen.
     next.accepted ??= q.type === 'truefalse' ? [] : q.choices.filter((c) => c.correct && c.text.trim()).map((c) => c.text.slice(0, MAX_TYPED));
-  } else if (type === 'pin' || type === 'slide') {
+  } else if (type === 'pin' || type === 'cloud' || type === 'slide') {
     return next;
   } else if (type === 'slider') {
     next.slider ??= { min: 0, max: 100, step: 1, correct: 50, tolerance: 10, unit: '' };
@@ -66,6 +67,7 @@ function questionView(quizId: string, raw: Question): QuestionView {
     media: mediaView(q.media, (file) => mediaUrl(quizId, file)),
     audio: q.audio && mediaUrl(quizId, q.audio),
     body: q.body,
+    multiple: q.multiple,
     choices: q.choices.map((c) => ({ text: c.text, image: c.image && mediaUrl(quizId, c.image) })),
     slider: q.type === 'slider' ? q.slider : undefined,
   };
@@ -231,7 +233,7 @@ export function Editor({ id, initial, start, game }: { id: string; initial?: Qui
             </div>
           )}
         </Sortable>
-        <Menu label="Frage hinzufügen" text="Frage" icon="plus" className="dark add">{addItems}</Menu>
+        <Menu label="Frage hinzufügen" text="Frage" icon="plus" two className="dark add">{addItems}</Menu>
       </nav>
 
       {q ? (
@@ -300,7 +302,8 @@ function Settings({ q, onChange, onTimeForAll }: Omit<FormProps, 'quizId'> & { o
         </select>
       </label>
       {onTimeForAll && <button className="btn for-all" onClick={onTimeForAll}>Zeit für alle Fragen</button>}
-      <Segmented label="Punkte" value={q.points} options={[[0, 'Keine'], [1, 'Normal'], [2, 'Doppelt']]} onChange={(points) => set({ points })} />
+      {q.type === 'poll' && <Segmented label="Auswahl" value={q.multiple ? 'many' : 'one'} options={[['one', 'Eine Antwort'], ['many', 'Mehrere']]} onChange={(v) => set({ multiple: v === 'many' })} />}
+      {isScored(q.type) && <Segmented label="Punkte" value={q.points} options={[[0, 'Keine'], [1, 'Normal'], [2, 'Doppelt']]} onChange={(points) => set({ points })} />}
       {(q.media || q.audio) && (
         <Segmented label="Medien" value={q.mediaFirst ? 'first' : 'with'} options={[['with', 'Mit der Frage'], ['first', 'Vor der Frage']]} onChange={(when) => set({ mediaFirst: when === 'first' })} />
       )}
@@ -350,7 +353,7 @@ function Canvas({ quizId, q, problems, backdrop, onChange }: FormProps & { probl
         <AcceptedEditor q={q} onChange={onChange} />
       ) : q.type === 'slide' ? (
         <textarea className="question-text slide-body" name="body" aria-label="Text" placeholder="Text (optional)…" rows={3} maxLength={1000} value={q.body ?? ''} onChange={(e) => onChange((old) => ({ ...old, body: e.target.value }))} />
-      ) : q.type !== 'pin' && (
+      ) : q.type !== 'pin' && q.type !== 'cloud' && (
         <ChoicesEditor quizId={quizId} q={q} onChange={onChange} />
       )}
     </main>
@@ -574,7 +577,7 @@ function ChoicesEditor({ quizId, q, onChange }: FormProps) {
               name={`answer-${i + 1}`}
               autoComplete="off"
               aria-label={`Antwort ${i + 1}`}
-              placeholder={`Antwort ${i + 1}${i > 1 ? ' (optional)' : ''}`}
+              placeholder={`Antwort ${i + 1}${i > 1 ? ' (optional)' : ''}…`}
               maxLength={200}
               value={c.text}
               onChange={(e) => setChoice(i, { text: e.target.value })}
@@ -590,7 +593,7 @@ function ChoicesEditor({ quizId, q, onChange }: FormProps) {
               ) : (
                 <FileButton accept={IMAGES} label={`Bild für Antwort ${i + 1}`} icon="image" className="on-tile" disabled={busy} onFile={(f) => upload(f, (image) => setChoice(i, { image }))} />
               ))}
-            {!puzzle && (
+            {!puzzle && q.type !== 'poll' && (
               <button
                 type="button"
                 className={`mark ${c.correct ? 'on' : ''}`}
@@ -633,7 +636,7 @@ function AcceptedEditor({ q, onChange }: Omit<FormProps, 'quizId'>) {
               name={`accepted-${i + 1}`}
               autoComplete="off"
               aria-label={i === 0 ? 'Richtige Antwort' : `Auch richtig ${i}`}
-              placeholder={i === 0 ? 'Richtige Antwort' : 'Auch richtig (optional)'}
+              placeholder={i === 0 ? 'Richtige Antwort…' : 'Auch richtig (optional)…'}
               maxLength={MAX_TYPED}
               value={text}
               onChange={(e) => set(fields.with(i, e.target.value))}

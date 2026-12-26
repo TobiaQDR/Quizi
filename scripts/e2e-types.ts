@@ -1,4 +1,4 @@
-// Antwort eintippen, Pin setzen und Info-Folie: im Editor anlegen und in beiden Anzeigemodi spielen.
+// Antwort eintippen, Pin setzen, Umfrage, Wortwolke und Info-Folie: im Editor anlegen und in beiden Anzeigemodi spielen.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -82,13 +82,25 @@ try {
   await drag([0.76, 0.52], [0.84, 0.56]);
   assert((await oval()).join() === '0.56,0.22,0.28,0.34', 'Größe geändert');
   await shot(host, '3-pin-editor');
+  await add('Umfrage', 'Welche Pizza?');
+  await host.getByLabel('Antwort 1', { exact: true }).fill('Salami');
+  await host.getByLabel('Antwort 2', { exact: true }).fill('Funghi');
+  await host.getByLabel('Antwort 3', { exact: true }).fill('Hawaii');
+  assert(await host.locator('.mark').count() === 0 && await host.getByText('Doppelt').count() === 0, 'Umfrage ohne richtige Antwort und ohne Punkte');
+  await host.getByLabel('Mehrere').click();
+  await shot(host, '3-umfrage-editor');
+  await add('Wortwolke', 'Wie geht es dir?');
+  await shot(host, '3-wolke-editor');
+  await host.locator('.add').click();
+  await shot(host, '3-menue');
+  await host.keyboard.press('Escape');
   assert(await host.locator('.warn').count() === 0, 'Alles vollständig');
   await host.getByText('Gespeichert', { exact: true }).waitFor();
 
   for (const mode of ['classic', 'full'] as const) {
     console.log(mode);
     await host.goto(HOST);
-    await host.getByText('2 Fragen').waitFor();
+    await host.getByText('4 Fragen').waitFor();
     await host.getByRole('button', { name: 'Spielen' }).first().click();
     await host.getByLabel(mode === 'full' ? 'Frage + Antworten' : 'Nur Antworten').click();
     // Im zweiten Spiel ist das WLAN schon eingeschaltet.
@@ -116,7 +128,7 @@ try {
     await shot(host, `${mode}-1-folie`);
     await shot(ada, `${mode}-1-folie-handy`);
     await next();
-    await host.getByLabel('Frage 1 von 2').waitFor();
+    await host.getByLabel('Frage 1 von 4').waitFor();
     await next();
     await ada.getByLabel('Deine Antwort').fill('lisabon');
     await shot(host, `${mode}-2-tippen`);
@@ -150,6 +162,37 @@ try {
     await host.waitForTimeout(600);
     await shot(host, `${mode}-5-pin-loesung`);
     assert(await host.evaluate(() => document.documentElement.scrollHeight <= innerHeight), 'Kein Scrollen auf der Leinwand');
+    await next();
+    // Nach der letzten Wertung kommt keine Rangliste mehr.
+    await host.locator('.intro').waitFor();
+    await shot(host, `${mode}-6-umfrage-lesen`);
+    await next();
+    const name = (i: number) => (mode === 'full' ? ['Salami', 'Funghi', 'Hawaii'] : ['Kreis', 'Quadrat', 'Dreieck'])[i]!;
+    await ada.getByRole('button', { name: name(0) }).click();
+    await ada.getByRole('button', { name: name(2) }).click();
+    await shot(ada, `${mode}-6-umfrage-handy`);
+    await ada.getByRole('button', { name: 'Absenden' }).click();
+    await ben.getByRole('button', { name: name(2) }).click();
+    await ben.getByRole('button', { name: 'Absenden' }).click();
+    await ada.getByRole('heading', { name: 'Augen nach vorne!' }).waitFor();
+    assert((await host.locator('.chart').getAttribute('aria-label')) === 'Salami: 1, Funghi: 0, Hawaii: 2', 'Umfrage gezählt');
+    assert(await host.locator('.dim').count() === 0, 'Keine Antwort gilt als falsch');
+    await host.waitForTimeout(600);
+    await shot(host, `${mode}-7-umfrage-ergebnis`);
+    await next();
+    await host.locator('.intro').waitFor();
+    await next();
+    await ada.getByLabel('Dein Wort').fill('Müde');
+    await shot(host, `${mode}-8-wolke`);
+    await shot(ada, `${mode}-8-wolke-handy`);
+    for (const [p, word] of [[ada, 'Müde'], [ben, 'müde!']] as const) {
+      await p.getByLabel('Dein Wort').fill(word);
+      await p.getByRole('button', { name: 'Absenden' }).click();
+    }
+    await host.locator('.cloud').waitFor();
+    assert(await host.locator('.cloud li').count() === 1, 'Gleiche Wörter zusammengefasst');
+    await host.waitForTimeout(600);
+    await shot(host, `${mode}-9-wolke-ergebnis`);
     await next();
     await host.getByRole('button', { name: 'Zur Übersicht' }).click();
     for (const p of phones) await p.context().close();

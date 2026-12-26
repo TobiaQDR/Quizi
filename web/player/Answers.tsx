@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
-import { MAX_TYPED, type AnswerValue, type Point, type QuestionView } from '../../shared/types.ts';
+import { MAX_TYPED, MAX_WORD, type AnswerValue, type Point, type QuestionView } from '../../shared/types.ts';
 import { PinImage, placed, pointIn } from '../common/PinImage.tsx';
 import { GripIcon, moved, Sortable } from '../common/Sortable.tsx';
 import { formatNumber, Icon, Shape, SHAPE_NAMES } from '../common/ui.tsx';
@@ -17,6 +17,7 @@ export function Answers(props: Props) {
     case 'slider':
       return <SliderAnswer {...props} />;
     case 'text':
+    case 'cloud':
       return <TextAnswer {...props} />;
     case 'pin':
       return <PinAnswer {...props} />;
@@ -26,7 +27,7 @@ export function Answers(props: Props) {
 }
 
 function Tiles({ question, disabled, onAnswer }: Props) {
-  const multi = question.type === 'multi';
+  const multi = question.type === 'multi' || question.multiple;
   const [picked, setPicked] = useState<number[]>([]);
   const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]));
   return (
@@ -50,7 +51,7 @@ function Tiles({ question, disabled, onAnswer }: Props) {
       </div>
       {multi && (
         <button className="btn dark send" disabled={disabled || picked.length === 0} onClick={() => onAnswer(picked)}>
-          {picked.length === 0 ? 'Alle richtigen wählen' : 'Absenden'}
+          {picked.length === 0 ? (question.multiple ? 'Mehrere möglich' : 'Alle richtigen wählen') : 'Absenden'}
         </button>
       )}
     </>
@@ -88,8 +89,9 @@ function Puzzle({ question, disabled, onAnswer }: Props) {
   );
 }
 
-function TextAnswer({ disabled, onAnswer }: Props) {
+function TextAnswer({ question, disabled, onAnswer }: Props) {
   const [text, setText] = useState('');
+  const cloud = question.type === 'cloud';
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (text.trim()) onAnswer(text.trim());
@@ -98,10 +100,10 @@ function TextAnswer({ disabled, onAnswer }: Props) {
     <form className="type-answer" onSubmit={submit}>
       <input
         name="answer"
-        aria-label="Deine Antwort"
-        placeholder="Deine Antwort…"
+        aria-label={cloud ? 'Dein Wort' : 'Deine Antwort'}
+        placeholder={cloud ? 'Dein Wort…' : 'Deine Antwort…'}
         value={text}
-        maxLength={MAX_TYPED}
+        maxLength={cloud ? MAX_WORD : MAX_TYPED}
         disabled={disabled}
         autoFocus
         autoComplete="off"

@@ -4,6 +4,7 @@ import './style.css';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ConnectionState, HostState, Quiz, QuizSummary } from '../../shared/types.ts';
+import { startTheme } from '../common/theme.ts';
 import { smoothly } from '../common/motion.ts';
 import { api, socket, unsaved } from './api.ts';
 import { Editor } from './Editor.tsx';
@@ -89,4 +90,5 @@ function App() {
   );
 }
 
+startTheme();
 createRoot(document.getElementById('root')!).render(<App />);

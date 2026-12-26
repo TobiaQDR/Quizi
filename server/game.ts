@@ -1,7 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { AVATARS, randomAvatar } from '../shared/avatars.ts';
 import {
+  isScored,
   MAX_TYPED,
+  MAX_WORD,
   mediaView,
   playable,
   questionCount,
@@ -16,7 +18,7 @@ import {
   type Quiz,
   type Reveal,
 } from '../shared/types.ts';
-import { scoreAnswer, type Score } from './scoring.ts';
+import { fold, scoreAnswer, type Score } from './scoring.ts';
 
 export const INTRO_MS = 5000;
 /** So lange wartet die Lesezeit höchstens zusätzlich auf Handys, die noch Bilder laden. */
@@ -28,6 +30,7 @@ const MAX_LATENCY_CREDIT_MS = 250;
 /** Wer kurz die Verbindung verliert, soll die Frage nicht vorzeitig beenden. */
 const DISCONNECT_WAIT_MS = 4000;
 const MAX_PLAYERS = 200;
+const MAX_CLOUD = 40;
 const MAX_NAME = 20;
 const MAX_AVATAR_CHANGES = 100;
 const JPEG = Buffer.from([0xff, 0xd8, 0xff]);
@@ -238,8 +241,8 @@ export class Game {
         this.finishQuestion();
         break;
       case 'reveal':
-        // Folgen nur noch Folien, kommt die Rangliste nicht mehr: Sie würde das Podest vorwegnehmen.
-        if (this.moreQuestions()) this.setPhase('leaderboard');
+        // Ohne Wertung ändert sich die Rangliste nicht. Folgt nichts Gewertetes mehr, würde sie das Podest vorwegnehmen.
+        if (isScored(this.question!.type) && this.moreScored()) this.setPhase('leaderboard');
         else this.advance();
         break;
       case 'slide':
@@ -271,8 +274,8 @@ export class Game {
     else this.startQuestion(this.index + 1);
   }
 
-  private moreQuestions() {
-    return this.quiz.questions.slice(this.index + 1).some((q) => q.type !== 'slide');
+  private moreScored() {
+    return this.quiz.questions.slice(this.index + 1).some((q) => isScored(q.type));
   }
 
   private isLast() {
@@ -379,8 +382,9 @@ export class Game {
     if (q.type === 'quiz' || q.type === 'truefalse') {
       return typeof value === 'number' && valid(value) ? value : undefined;
     }
-    if (q.type === 'text') {
-      const text = typeof value === 'string' ? cleanName(value).slice(0, MAX_TYPED) : '';
+    if (q.type === 'poll' && !q.multiple) return typeof value === 'number' && valid(value) ? value : undefined;
+    if (q.type === 'text' || q.type === 'cloud') {
+      const text = typeof value === 'string' ? cleanName(value).slice(0, q.type === 'cloud' ? MAX_WORD : MAX_TYPED).trim() : '';
       return text || undefined;
     }
     if (q.type === 'pin') return typeof value === 'object' && !Array.isArray(value) ? value : undefined;
@@ -399,7 +403,7 @@ export class Game {
   private finishQuestion() {
     if (this.phase !== 'answering') return;
     const q = this.question!;
-    for (const p of this.players.values()) {
+    for (const p of isScored(q.type) ? this.players.values() : []) {
       const score = p.answer
         ? scoreAnswer(q, p.answer.value, p.answer.elapsedMs)
         : { correct: false, points: 0 };
@@ -457,6 +461,7 @@ export class Game {
       media: opts.showMedia ? mediaView(q.media, opts.url) : undefined,
       audio: opts.showContent && q.audio ? opts.url(q.audio) : undefined,
       mediaFirst: opts.showContent ? q.mediaFirst : undefined,
+      multiple: q.multiple,
       choices: opts.showChoices
         ? this.order.map((i) => {
             const c = q.choices[i]!;
@@ -495,6 +500,18 @@ export class Game {
         else wrong.set(key, { text: p.answer.value, count: 1 });
       }
       return { correct: [], counts: [], correctPlayers, text: { solution: q.accepted![0]!, correct: correctPlayers, wrong: [...wrong.values()].sort((a, b) => b.count - a.count).slice(0, 12) } };
+    }
+    if (q.type === 'cloud') {
+      const words = new Map<string, { text: string; count: number }>();
+      for (const p of players) {
+        if (typeof p.answer?.value !== 'string') continue;
+        // Emojis bleiben beim Vereinheitlichen nicht übrig, sie zählen so, wie sie sind.
+        const key = fold(p.answer.value) || p.answer.value;
+        const same = words.get(key);
+        if (same) same.count++;
+        else words.set(key, { text: p.answer.value, count: 1 });
+      }
+      return { correct: [], counts: [], correctPlayers, words: [...words.values()].sort((a, b) => b.count - a.count).slice(0, MAX_CLOUD) };
     }
     if (q.type === 'pin') {
       const answers = players.flatMap((p) => {
@@ -570,7 +587,9 @@ export class Game {
     const url = (file: string) => `/media/${this.tokenOf.get(file)}`;
     const asking = this.phase === 'slide' || this.phase === 'media' || this.phase === 'intro' || this.phase === 'answering';
     const scored = this.phase === 'reveal' || this.phase === 'leaderboard';
-    const secret = (this.phase === 'reveal' || this.phase === 'slide') && !this.moreQuestions();
+    // Nach der letzten Wertung verrät erst das Podest den Rang.
+    const decided = this.phase === 'reveal' || (!!this.question && !isScored(this.question.type));
+    const secret = decided && this.phase !== 'podium' && !this.moreScored();
     const pin = this.question?.type === 'pin';
     const ahead = [...this.players.values()]
       .filter((o) => o.score > p.score)

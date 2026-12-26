@@ -35,6 +35,8 @@ export const TIME_LIMITS = [5, 10, 20, 30, 60, 90, 120, 240];
 export const MAX_CHOICES = 6;
 /** Längste Antwort beim Eintippen */
 export const MAX_TYPED = 60;
+/** Längste Eingabe für die Wortwolke */
+export const MAX_WORD = 25;
 
 export const TYPE_NAMES: Record<QuestionType, string> = {
   quiz: 'Single Choice',
@@ -44,6 +46,8 @@ export const TYPE_NAMES: Record<QuestionType, string> = {
   slider: 'Schätzfrage',
   text: 'Antwort eintippen',
   pin: 'Pin setzen',
+  poll: 'Umfrage',
+  cloud: 'Wortwolke',
   slide: 'Info-Folie',
 };
 
@@ -59,13 +63,19 @@ export interface QuizSummary {
 
 const isFilled = (c: Choice) => !!c.text.trim() || !!c.image;
 
-const hasChoices = (type: QuestionType) => type === 'quiz' || type === 'multi' || type === 'truefalse' || type === 'puzzle';
+const hasChoices = (type: QuestionType) => type === 'quiz' || type === 'multi' || type === 'truefalse' || type === 'puzzle' || type === 'poll';
+
+/** Umfrage, Wortwolke und Folie kennen kein Richtig oder Falsch. */
+export const isScored = (type: QuestionType) => type !== 'poll' && type !== 'cloud' && type !== 'slide';
 
 /** So wird die Frage gespielt: Leere Antwortfelder zählen nicht, Reste anderer Fragetypen auch nicht. */
 export function playable(q: Question): Question {
+  const filled = q.choices.filter(isFilled);
   return {
     ...q,
-    choices: !hasChoices(q.type) ? [] : q.type === 'truefalse' ? q.choices : q.choices.filter(isFilled),
+    points: isScored(q.type) ? q.points : 0,
+    choices: !hasChoices(q.type) ? [] : q.type === 'truefalse' ? q.choices : q.type === 'poll' ? filled.map((c) => ({ ...c, correct: false })) : filled,
+    multiple: q.type === 'poll' ? q.multiple : undefined,
     accepted: q.type === 'text' ? (q.accepted ?? []).map((t) => t.trim()).filter(Boolean) : undefined,
     pin: q.type === 'pin' ? q.pin : undefined,
     body: q.type === 'slide' ? q.body : undefined,
@@ -99,9 +109,10 @@ export function questionProblems(raw: Question): string[] {
     else if (!q.pin?.length) out.push('Richtigen Bereich im Bild markieren');
     return out;
   }
+  if (q.type === 'cloud') return out;
   if (q.choices.length < 2) out.push('Mindestens zwei Antworten nötig');
   if (!q.choices.every(isFilled)) out.push('Eine Antwort ist leer');
-  if (q.type !== 'puzzle' && !q.choices.some((c) => c.correct)) out.push('Richtige Antwort markieren');
+  if (q.type !== 'puzzle' && q.type !== 'poll' && !q.choices.some((c) => c.correct)) out.push('Richtige Antwort markieren');
   return out;
 }
 
@@ -154,17 +165,21 @@ export interface QuestionView {
   /** Medien liefen schon vor der Frage und starten nicht noch einmal von selbst. */
   mediaFirst?: boolean;
   choices: ChoiceView[];
+  /** Umfrage mit mehreren Antworten */
+  multiple?: boolean;
   slider?: Pick<Slider, 'min' | 'max' | 'step' | 'unit'>;
 }
 
 export interface Reveal {
   /** Richtige Antworten in Anzeigereihenfolge; bei Puzzle die Anzeige-Indizes in richtiger Reihenfolge. */
   correct: number[];
-  /** Wie oft jede Antwort gewählt wurde (Quiz, Wahr/Falsch). */
+  /** Wie oft jede Antwort gewählt wurde (Quiz, Wahr/Falsch, Umfrage). */
   counts: number[];
   correctPlayers: number;
   slider?: { correct: number; tolerance: number; answers: number[] };
   text?: { solution: string; correct: number; wrong: { text: string; count: number }[] };
+  /** Wortwolke, Häufiges zuerst */
+  words?: { text: string; count: number }[];
   pin?: { areas: Area[]; answers: (Point & { avatar: string; correct: boolean })[] };
 }
 
@@ -234,6 +249,7 @@ export interface PlayerState {
   question?: QuestionView;
   /** Medien, die das Handy während der Lesezeit vorladen soll. */
   preload?: string[];
+  /** Fehlt, wenn es nichts zu werten gab. */
   result?: PlayerResult;
 }
 

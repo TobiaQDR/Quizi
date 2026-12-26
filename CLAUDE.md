@@ -18,7 +18,7 @@ Node 24 or newer. There is no lint script.
 | `npm start` | Runs `dist/server.cjs` |
 | `npm run package` | tools + build + `release/Quizi-Setup.exe`; Windows x64 only |
 | `node scripts/e2e.ts [screenshot-dir]` | Full game in real Edge, in both display modes |
-| `node scripts/e2e-types.ts`, `e2e-search.ts`, `e2e-app.ts`, `e2e-wlan.ts` | Typed answers, pins and slides; image search with mocked services; app window, quitting and `.quiz` files; fallback from tunnel to WLAN |
+| `node scripts/e2e-types.ts`, `e2e-search.ts`, `e2e-app.ts`, `e2e-wlan.ts` | Typed answers, pins, polls, word clouds and slides; image search with mocked services; app window, quitting and `.quiz` files; fallback from tunnel to WLAN |
 | `npm run loadtest -- --local` | 50 simulated players; without `--local` through the real tunnel |
 
 - There is no dev server. The e2e scripts, the load test and `npm start` all run `dist/`, so run `npm run build` after every change.
@@ -46,10 +46,10 @@ Tunnel requests reach the server as local requests, so an IP check protects noth
 
 `lobby → [slide] → [media] → intro → answering → reveal → leaderboard → … → podium`
 
-`media` only occurs for questions with `mediaFirst`. A question of type `slide` is a single `slide` phase without scoring; it keeps its place in `questionIndex` but is left out of `questionNumber`/`questionCount`, and if only slides follow the last question the leaderboard is skipped so it does not spoil the podium. After each change the server pushes a complete state, and the clients just render it:
+`media` only occurs for questions with `mediaFirst`. A question of type `slide` is a single `slide` phase without scoring; it keeps its place in `questionIndex` but is left out of `questionNumber`/`questionCount`. `poll` and `cloud` count as questions but are not scored either (`isScored()` in `types.ts`): they produce no player result, keep the streak and go straight on without a leaderboard. If nothing scored follows, the leaderboard is skipped and the rank withheld so they do not spoil the podium. After each change the server pushes a complete state, and the clients just render it:
 
 - `hostState()` contains everything.
-- `playerState()` is filtered per player and is where secrets are kept. Solutions are absent before `reveal`, question text and media only go out in `full` mode (`classic` phones show coloured tiles), text is withheld during `media`, and the rank is withheld after the last question so phones do not spoil the podium.
+- `playerState()` is filtered per player and is where secrets are kept. Solutions are absent before `reveal`, question text and media only go out in `full` mode (`classic` phones show coloured tiles), text is withheld during `media`, and the rank is withheld after the last scored question so phones do not spoil the podium.
 
 Other points that span files:
 
@@ -87,5 +87,6 @@ Quizzes are plain files in `%APPDATA%\Quizi\quizzes\<id>\` (`quiz.json` + `media
 
 ## Design conventions
 
+- Light and dark theme: all colours are variables in `base.css`, switched by `data-theme` on `<html>` (`web/common/theme.ts`, plus an inline script in both `index.html` against flashing). Never write `#fff` or `--ink` out of habit: surfaces are `--canvas`, text on yellow or white is `--night`, backgrounds under white text are `--good-fill`/`--bad-fill`, text on `--ink` is `--on-ink`.
 - Minimal and colourful, without explanatory texts in the UI. No Kahoot logo, name or music.
 - Host screens must fit without scrolling on a projector, and also work over a user-supplied background picture (`.photo` in `web/host/style.css`).

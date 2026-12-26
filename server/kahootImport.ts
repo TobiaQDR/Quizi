@@ -11,9 +11,6 @@ const THEME_API = 'https://create.kahoot.it/rest/themes/';
 const UUID = /[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}/i;
 
 const SKIPPED_TYPES: Record<string, string> = {
-  survey: 'Umfrage',
-  multiple_select_poll: 'Umfrage',
-  word_cloud: 'Wortwolke',
   feedback: 'Offene Frage',
   brainstorming: 'Brainstorming',
   drop_pin: 'Pin ohne Lösung',
@@ -106,6 +103,8 @@ export function mapKahoot(raw: any): MappedKahoot {
     else if (k.type === 'slider' && k.choiceRange) type = 'slider';
     else if (k.type === 'open_ended') type = 'text';
     else if (k.type === 'pin_it') type = 'pin';
+    else if (k.type === 'survey' || k.type === 'multiple_select_poll') type = 'poll';
+    else if (k.type === 'word_cloud') type = 'cloud';
     else if (k.type === 'content') type = 'slide';
     else {
       notes.push(`${label}: übersprungen (${SKIPPED_TYPES[k.type] ?? k.type ?? 'unbekannter Typ'})`);
@@ -122,7 +121,8 @@ export function mapKahoot(raw: any): MappedKahoot {
       choices: [],
     };
 
-    const listed = type === 'quiz' || type === 'multi' || type === 'truefalse' || type === 'puzzle';
+    const listed = type === 'quiz' || type === 'multi' || type === 'truefalse' || type === 'puzzle' || type === 'poll';
+    if (k.type === 'multiple_select_poll') question.multiple = true;
     if (type === 'text') question.accepted = [...new Set(rawChoices.map((c) => plainText(c?.answer, MAX_TYPED)))].filter(Boolean).slice(0, 10);
     if (type === 'slide') question.body = plainText(k.description, 1000);
     if (type === 'pin') {
@@ -134,7 +134,7 @@ export function mapKahoot(raw: any): MappedKahoot {
     if (listed && rawChoices.length > 6) notes.push(`${label}: nur die ersten 6 Antworten übernommen`);
     question.choices = usedChoices.map((c) => ({
       text: plainText(c?.answer, 200),
-      correct: type === 'puzzle' ? true : c?.correct === true,
+      correct: type === 'puzzle' || (type !== 'poll' && c?.correct === true),
     }));
 
     if (type === 'slider') {

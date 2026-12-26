@@ -27,6 +27,9 @@ test('neue Fragetypen nennen, was fehlt', () => {
   expect(questionProblems({ ...q, accepted: [' ', 'Rom'] })).toEqual([]);
   expect(questionProblems({ ...q, type: 'pin' })).toEqual(['Bild fehlt']);
   expect(questionProblems({ ...q, type: 'pin', media: { kind: 'gif', url: 'x' } })).toEqual(['Richtigen Bereich im Bild markieren']);
+  expect(questionProblems({ ...q, type: 'cloud' })).toEqual([]);
+  expect(questionProblems({ ...q, type: 'poll' })).toEqual(['Mindestens zwei Antworten nötig']);
+  expect(questionProblems({ ...q, type: 'poll', choices: [{ text: 'A', correct: false }, { text: 'B', correct: false }] })).toEqual([]);
   expect(questionProblems({ ...q, type: 'slide', text: '' })).toEqual(['Folie ist leer']);
   expect(questionProblems({ ...q, type: 'slide' })).toEqual([]);
 });

@@ -277,6 +277,42 @@ describe('Eintippen, Pin und Folien', () => {
     expect(game.hostState().reveal!.pin).toMatchObject({ areas: [area], answers: [{ x: 0.5, correct: true }, { x: 0.1, correct: false }] });
   });
 
+  it('wertet Umfrage und Wortwolke nicht und verrät danach nicht den Rang', () => {
+    const poll = q({ type: 'poll', points: 2, choices: [c('A', true), c('B'), c('C')] });
+    const { game, ids, next } = start([q({}), poll, q({}), { ...poll, multiple: true }, q({ type: 'cloud' })]);
+    const [ada, ben] = ids.map((i) => i.playerId) as [string, string];
+    const both = (i: number, a: never, b: never) => {
+      vi.advanceTimersByTime(INTRO_MS);
+      expect([game.answer(ada, i, a), game.answer(ben, i, b)]).toEqual([true, true]);
+      expect(game.phase).toBe('reveal');
+    };
+    both(0, 1 as never, 0 as never);
+    next(); next();
+    vi.advanceTimersByTime(INTRO_MS);
+    expect(game.answer(ada, 1, [0])).toBe(false);
+    both(1, 0 as never, 0 as never);
+    expect(game.hostState().reveal).toMatchObject({ correct: [], counts: [2, 0, 0] });
+    expect(game.playerState(ada)).toMatchObject({ score: 1000, rank: 1 });
+    expect(game.playerState(ada)!.result).toBeUndefined();
+    next();
+    expect(game.hostState()).toMatchObject({ phase: 'intro', questionIndex: 2 });
+    both(2, 1 as never, 0 as never);
+    expect(game.playerState(ada)!.result!.streak).toBe(2);
+    expect(game.playerState(ada)!.rank).toBeUndefined();
+    next();
+    expect(game.hostState()).toMatchObject({ phase: 'intro', questionIndex: 3 });
+    expect(game.playerState(ada)!.rank).toBeUndefined();
+    both(3, [0, 2] as never, [2] as never);
+    expect(game.hostState().reveal!.counts).toEqual([1, 0, 2]);
+    next();
+    both(4, 'Müde ' as never, 'muede!' as never);
+    expect(game.hostState().reveal!.words).toEqual([{ text: 'Müde', count: 2 }]);
+    expect(game.playerState(ben)!.rank).toBeUndefined();
+    next();
+    expect(game.phase).toBe('podium');
+    expect(game.playerState(ada)).toMatchObject({ rank: 1, score: 2000 });
+  });
+
   it('zählt Folien nicht als Fragen und nimmt das Podest nicht vorweg', () => {
     const slide = q({ type: 'slide', text: 'Runde 1', body: 'Los' });
     const { game, ids, next } = start([slide, q({}), slide]);
