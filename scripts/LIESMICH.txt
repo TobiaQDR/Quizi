@@ -1,0 +1,47 @@
+Quizi
+=====
+
+STARTEN
+1. Quizi-Setup.exe doppelklicken.
+2. Danach startest du Quizi über das Startmenü oder den Desktop.
+3. Fenster schließen beendet das Programm. Mitten im Spiel läuft es weiter:
+   einfach Quizi noch einmal öffnen.
+- Lieber im Browser? Oben rechts "...", "Im Browser öffnen".
+
+Windows zeigt beim ersten Start vielleicht "Der Computer wurde durch Windows
+geschützt", weil das Programm nicht kostenpflichtig signiert ist. Wenn du die
+Datei von jemandem hast, dem du vertraust: "Weitere Informationen" anklicken,
+dann "Trotzdem ausführen".
+
+SPIELEN
+- Bei einem Quiz auf "Spielen" klicken und den QR-Code zeigen oder den Link
+  verschicken. Die Mitspieler brauchen nur einen Browser und Internet.
+- Der Link ist bei jedem Programmstart neu.
+- Klappt der Internet-Link nicht: in der Lobby "Im WLAN spielen" anklicken
+  oder im Menü "..." neben dem Link "WLAN-Link" wählen. Alle müssen im selben WLAN sein, kein Gast-WLAN.
+  Mitten im Spiel geht das über das QR-Symbol unten. Mit demselben Namen wieder
+  beitreten, die Punkte bleiben.
+- Fragt die Windows-Firewall nach, private UND öffentliche Netze erlauben.
+  Viele Heimnetze sind in Windows als "öffentlich" eingestellt.
+
+QUIZZE
+- Alles wird automatisch auf diesem PC gespeichert:
+  %APPDATA%\Quizi\quizzes  (oben rechts "...", "Speicherordner öffnen")
+- Ein Quiz weitergeben: im Menü "..." des Quiz "Exportieren" wählen und die
+  .quiz-Datei verschicken. Der andere öffnet sie mit einem Doppelklick.
+
+BILDER UND GIFS SUCHEN
+Oben rechts "...", "Einstellungen": Bildersuche oder GIF-Suche einschalten. Beim
+ersten Mal öffnet sich die kostenlose Anmeldung. Den Schlüssel von dort einfügen,
+fertig. GIFs lädt jedes Gerät beim Spielen direkt von KLIPY (klipy.com).
+
+UPDATE
+Die neue Quizi-Setup.exe ausführen. Deine Quizze bleiben.
+
+ENTFERNEN
+Windows-Einstellungen, "Apps". Deine Quizze bleiben im Ordner oben liegen.
+
+DATENSCHUTZ
+Der Internet-Link läuft über einen kostenlosen Tunnel von Cloudflare. Namen und
+Antworten bleiben auf diesem PC und verschwinden nach dem Spiel. Für den
+Tunnel gelten die Bedingungen von Cloudflare: https://www.cloudflare.com/terms
