@@ -77,6 +77,7 @@ Quizzes are plain files in `%APPDATA%\Quizi\quizzes\<id>\` (`quiz.json` + `media
 
 - Motion goes through `web/common/motion.ts`: `smoothly()` wraps state changes in a View Transition and queues them. The easing curves exist both there and as `--glide`/`--spring` in `base.css`. Answer tiles must be tappable immediately, so entering `answering` skips the transition.
 - `web/common/Youtube.tsx` hides video titles by making the iframe taller than its clipped 16:9 box and covering it whenever the video is not playing. The box must stay exactly 16:9, otherwise the title bar becomes visible.
+- The editor never scrolls as a page. The question list stays on the left at every width and only the canvas scrolls; answers switch to one column by container query. Up to 900 px wide the settings `aside` is a popover that slides in; above that CSS shows the same closed popover as the third column.
 - CSS is global per app: class names must be unique, and short ones are taken (`.top` is the host header, `.bar` the player header and the podium columns).
 
 ### External services

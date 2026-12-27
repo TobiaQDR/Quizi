@@ -48,7 +48,7 @@ export function Menu({ label, icon = 'more', text, className = '', two, children
     <>
       <button ref={button} type="button" popoverTarget={id} className={`btn ${text ? '' : 'icon-only'} ${className}`} aria-label={label} title={text ? undefined : label}>
         <Icon name={icon} />
-        {text}
+        {text && <span className="btn-text">{text}</span>}
       </button>
       <div
         id={id}

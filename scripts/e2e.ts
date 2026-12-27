@@ -185,7 +185,50 @@ try {
   await host.waitForTimeout(200);
   assert((await time.inputValue()) === '20', 'Zeit für alle Fragen rückgängig gemacht');
   assert((await host.locator('.warn').count()) === 0, 'Alle fünf Fragetypen vollständig');
+
+  // Schmales Fenster neben einem zweiten: Alles bleibt erreichbar, ohne dass die Seite scrollt.
+  for (const [width, height] of [[960, 700], [683, 700], [500, 700]] as const) {
+    await host.setViewportSize({ width, height });
+    await host.waitForTimeout(400);
+    const fits = await host.evaluate(() => {
+      const visible = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; };
+      return document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth && ['.entry.current', '.add', '.question-text', '.choice', '.editor .primary'].every(visible);
+    });
+    assert(fits, `Bearbeiten passt in ${width} × ${height}`);
+    await shot(host, `04-schmal-${width}`);
+  }
+  assert(!(await time.isVisible()), 'Einstellungen sind im schmalen Fenster eingeklappt');
+  await host.getByRole('button', { name: 'Einstellungen' }).click();
+  await time.selectOption('30');
+  await host.waitForTimeout(400);
+  await shot(host, '04-schmal-einstellungen');
+  await time.selectOption('20');
+  await host.keyboard.press('Escape');
+  await time.waitFor({ state: 'hidden' });
+  await dragTo(host, host.locator('.entry .grip').nth(1), host.locator('.entry .grip').nth(0));
+  assert((await host.locator('.entry .thumb-text').first().textContent()) === original[1], 'Fragen auch in der schmalen Leiste gezogen');
+  await host.locator('.entry .grip').nth(0).focus();
+  await host.keyboard.press('ArrowDown');
+  await host.waitForTimeout(80);
+  await host.setViewportSize({ width: 1366, height: 768 });
+  assert(await time.isVisible(), 'Im breiten Fenster stehen die Einstellungen wieder daneben');
   await host.getByText('Gespeichert', { exact: true }).waitFor();
+
+  // Weitertippen, während gespeichert wird: Danach muss das Speichern weiter funktionieren.
+  await host.route('**/api/quizzes/*', async (r) => {
+    if (r.request().method() === 'PUT') await new Promise((done) => setTimeout(done, 200));
+    await r.continue();
+  });
+  const title = host.getByLabel('Titel des Quiz');
+  await title.fill('Reise um');
+  await host.waitForTimeout(600);
+  await title.fill('Reise um die');
+  await host.waitForTimeout(900);
+  await title.fill('Reise um die Welt');
+  await host.getByText('Speichert…', { exact: true }).waitFor();
+  await host.getByText('Gespeichert', { exact: true }).waitFor({ timeout: 5000 });
+  assert(true, 'Speichern bleibt nach schnellem Tippen in Gang');
+  await host.unroute('**/api/quizzes/*');
 
   // Neustart: alles noch da?
   server!.kill();

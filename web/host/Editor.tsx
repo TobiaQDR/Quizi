@@ -81,6 +81,11 @@ function useAutosave(quiz: Quiz | undefined) {
   const running = useRef<Promise<boolean>>(undefined);
 
   const flush = useCallback((): Promise<boolean> => {
+    // Ohne diesen Ausstieg liefe der Block unten synchron durch, und sein erledigtes Versprechen bliebe für immer in running stehen.
+    if (!running.current && latest.current === saved.current) {
+      setStatus('saved');
+      return Promise.resolve(true);
+    }
     running.current ??= (async () => {
       try {
         while (latest.current && latest.current !== saved.current) {
@@ -137,6 +142,14 @@ export function Editor({ id, initial, start, game }: { id: string; initial?: Qui
   /** Erst nach einem Startversuch anzeigen, was fehlt. */
   const [showProblems, setShowProblems] = useState(false);
   const { status, flush } = useAutosave(quiz);
+  /** In schmalen Fenstern klappen die Einstellungen von rechts herein, siehe style.css. */
+  const side = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const wide = matchMedia('(min-width: 901px)');
+    const close = () => side.current?.hidePopover();
+    wide.addEventListener('change', close);
+    return () => wide.removeEventListener('change', close);
+  }, []);
 
   useEffect(() => {
     if (!initial) api.get(id).then(setQuiz, (e) => setError(e.message));
@@ -218,8 +231,9 @@ export function Editor({ id, initial, start, game }: { id: string; initial?: Qui
         <span className={`save ${status}`} role="status">
           {status === 'error' ? <button className="btn danger" onClick={flush}>Erneut speichern</button> : status === 'saved' ? 'Gespeichert' : 'Speichert…'}
         </span>
-        <button className="btn" disabled={!q} onClick={() => setPreview(true)}><Icon name="eye" />Vorschau</button>
-        <button className="btn primary" disabled={!q} onClick={play}><Icon name="play" />Spielen</button>
+        {q && <button className="btn side-toggle" popoverTarget="einstellungen" aria-label="Einstellungen" title="Einstellungen"><Icon name="settings" /><span className="btn-text">Einstellungen</span></button>}
+        <button className="btn show-preview" disabled={!q} aria-label="Vorschau" title="Vorschau" onClick={() => setPreview(true)}><Icon name="eye" /><span className="btn-text">Vorschau</span></button>
+        <button className="btn primary" disabled={!q} aria-label="Spielen" title="Spielen" onClick={play}><Icon name="play" /><span className="btn-text">Spielen</span></button>
       </header>
 
       <nav className="questions" aria-label="Fragen">
@@ -227,24 +241,28 @@ export function Editor({ id, initial, start, game }: { id: string; initial?: Qui
           {(item, i, { pointer, grip }) => (
             <div className={`entry ${i === index ? 'current' : ''}`} {...pointer}>
               <span className="grip" {...grip}><span className="num" aria-hidden="true">{i + 1}</span><GripIcon /></span>
-              <button aria-current={i === index} aria-label={`Frage ${i + 1}: ${item.text || TYPE_NAMES[item.type]}`} onClick={() => setSelected(i)}>
+              <button aria-current={i === index} title={item.text || TYPE_NAMES[item.type]} aria-label={`Frage ${i + 1}: ${item.text || TYPE_NAMES[item.type]}`} onClick={() => setSelected(i)}>
                 <Thumbnail quizId={quiz.id} q={item} />
               </button>
             </div>
           )}
         </Sortable>
-        <Menu label="Frage hinzufügen" text="Frage" icon="plus" two className="dark add">{addItems}</Menu>
+        <div className="add-bar"><Menu label="Frage hinzufügen" text="Frage" icon="plus" two className="dark add">{addItems}</Menu></div>
       </nav>
 
       {q ? (
         <>
           <Canvas key={q.id} backdrop={backdrop} quizId={quiz.id} q={q} problems={problems} onChange={(change) => update(q.id, change)} />
-          <aside aria-label="Einstellungen">
+          <aside ref={side} id="einstellungen" popover="auto" aria-label="Einstellungen">
+            <header className="side-head">
+              <h2>Einstellungen</h2>
+              <IconButton icon="close" label="Schließen" className="plain" onClick={() => side.current!.hidePopover()} />
+            </header>
             <Settings q={q} onChange={(change) => update(q.id, change)} onTimeForAll={q.type !== 'slide' && quiz.questions.some((x) => x.type !== 'slide' && x.timeLimit !== q.timeLimit) ? () => timeForAll(q.timeLimit) : undefined} />
             <Background quiz={quiz} onChange={(background) => setQuiz((old) => old && { ...old, background })} />
             <div className="aside-actions">
-              <button className="btn" onClick={() => insert({ ...structuredClone(q), id: newId() }, index + 1)}><Icon name="copy" />Duplizieren</button>
-              <button className="btn danger-text" onClick={() => remove(q, index)}><Icon name="trash" />Löschen</button>
+              <button className="btn" onClick={() => { side.current!.hidePopover(); insert({ ...structuredClone(q), id: newId() }, index + 1); }}><Icon name="copy" />Duplizieren</button>
+              <button className="btn danger-text" onClick={() => { side.current!.hidePopover(); remove(q, index); }}><Icon name="trash" />Löschen</button>
             </div>
           </aside>
         </>
