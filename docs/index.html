@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quizi – Quizabende auf deinem PC</title>
+    <meta name="description" content="Erstelle eigene Quizze und spiele sie mit Freunden. Alle machen mit dem Handy mit, ohne App und ohne Konto." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f5fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#131222" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="preload" as="font" type="font/woff2" href="font.woff2" crossorigin />
+    <style>
+      @font-face { font-family: Bricolage; src: url(font.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
+      :root { --ink: #1c1b3a; --muted: #5d5c78; --canvas: #fff; --wash: #f5f5fb; --line: #e2e2ee; --accent: #4353ff; }
+      @media (prefers-color-scheme: dark) { :root { --ink: #f1f0fa; --muted: #aaa8c6; --canvas: #1f1e35; --wash: #131222; --line: #353352; --accent: #9aa3ff; } }
+      * { box-sizing: border-box; margin: 0; }
+      body { background: var(--wash); color: var(--ink); font: 500 1.1rem/1.5 Bricolage, system-ui, sans-serif; padding: clamp(2.5rem, 8vh, 6rem) 1.25rem 2rem; }
+      main, footer { width: min(100%, 960px); margin-inline: auto; }
+      h1, h2 { line-height: 1.1; letter-spacing: -0.025em; text-wrap: balance; }
+      a { color: var(--accent); }
+      :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+      .hero { display: grid; justify-items: center; gap: 1.2rem; text-align: center; }
+      h1 { font-size: clamp(2.6rem, 8vw, 4.6rem); font-weight: 800; }
+      .lead { max-width: 34ch; font-size: clamp(1.15rem, 2.5vw, 1.4rem); color: var(--muted); text-wrap: balance; }
+      .download { margin-top: 0.6rem; padding: 1rem 2.2rem; border-radius: 999px; background: #ffd02f; color: #1c1b3a; font-size: 1.3rem; font-weight: 700; text-decoration: none; transition: background-color 200ms, scale 200ms; }
+      .download:hover { background: #ffc400; }
+      .download:active { scale: 0.96; }
+      .small { font-size: 0.95rem; color: var(--muted); }
+      .shots { position: relative; margin: clamp(2.5rem, 7vw, 4.5rem) 0; padding: 0 8% 7% 0; }
+      .shots img { display: block; height: auto; border: 1px solid var(--line); box-shadow: 0 20px 60px rgb(10 8 40 / 0.18); }
+      .host { width: 100%; border-radius: 18px; }
+      .phone { position: absolute; right: 0; bottom: 0; width: 22%; border-radius: clamp(10px, 2.5vw, 24px); }
+      .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; padding: 0; list-style: none; }
+      .steps li { padding: 1.4rem; border-radius: 20px; background: var(--canvas); }
+      .steps h2 { margin-bottom: 0.4rem; font-size: 1.3rem; }
+      .steps p { color: var(--muted); }
+      footer { margin-top: 3rem; text-align: center; }
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="hero">
+        <img src="icon.svg" alt="" width="96" height="96" />
+        <h1 translate="no">Quizi</h1>
+        <p class="lead">Eigene Quizze auf deinem PC. Alle spielen mit dem Handy mit, ohne App und ohne Konto.</p>
+        <a class="download" href="https://github.com/TobiaQDR/Quizi/releases/latest/download/Quizi-Setup.exe">Für Windows herunterladen</a>
+        <p class="small" id="version">Windows 10 und 11, 64&nbsp;Bit</p>
+      </div>
+      <div class="shots">
+        <picture><source srcset="host-dark.png" media="(prefers-color-scheme: dark)" /><img class="host" src="host-light.png" alt="Ergebnis einer Umfrage auf dem großen Bildschirm" width="1366" height="768" /></picture>
+        <picture><source srcset="handy-dark.png" media="(prefers-color-scheme: dark)" /><img class="phone" src="handy-light.png" alt="Dieselbe Umfrage auf dem Handy" width="390" height="780" /></picture>
+      </div>
+      <ol class="steps">
+        <li><h2>Installieren</h2><p>Warnt Windows vor einer unbekannten App: „Weitere Informationen“, dann „Trotzdem ausführen“. Quizi ist nicht signiert.</p></li>
+        <li><h2>Quiz erstellen</h2><p>Zehn Typen, von Single Choice bis Wortwolke, mit Bildern, Videos und Musik.</p></li>
+        <li><h2>Zusammen spielen</h2><p>QR-Code scannen und los. Das klappt auch außerhalb deines WLANs.</p></li>
+      </ol>
+    </main>
+    <footer class="small"><a href="https://github.com/TobiaQDR/Quizi">Quellcode</a> · <a href="https://github.com/TobiaQDR/Quizi/releases">Alle Versionen</a></footer>
+    <script>
+      // Zeigt die aktuelle Version. Klappt das nicht, bleibt der Text darüber stehen.
+      fetch('https://api.github.com/repos/TobiaQDR/Quizi/releases/latest')
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((r) => {
+          const file = r.assets.find((a) => a.name === 'Quizi-Setup.exe');
+          if (!file) return;
+          document.getElementById('version').textContent = `Version ${r.tag_name.replace(/^v/, '')} · ${Math.round(file.size / 1e6)}\u00a0MB · Windows 10 und 11, 64\u00a0Bit`;
+        })
+        .catch(() => {});
+    </script>
+  </body>
+</html>
