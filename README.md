@@ -20,6 +20,8 @@ Quizi läuft unter Windows 10 und 11 (64 Bit). `Quizi-Setup.exe` herunterladen u
 
 Für ein Update die neue Version einfach darüber installieren, die Quizze bleiben.
 
+Beim Deinstallieren fragt Quizi, ob auch Quizze und Einstellungen gelöscht werden sollen. Bei „Nein“ sind sie nach einer Neuinstallation wieder da.
+
 ## Benutzen
 
 Quizi über das Startmenü öffnen. Das App-Fenster ist Edge ohne Adressleiste; ohne Edge öffnet sich der Standardbrowser. Mit dem letzten Fenster beendet sich das Programm, mitten im Spiel erst nach 30 Minuten.

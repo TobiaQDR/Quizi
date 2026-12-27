@@ -77,7 +77,33 @@ begin
   Result := '';
 end;
 
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+{ Fragt, ob auch Quizze, Schlüssel und Protokoll weg sollen. Ohne Rückfrage (/SILENT) bleibt alles erhalten. }
+function WantsDataDeleted: Boolean;
 begin
-  if CurUninstallStep = usUninstall then StopRunning;
+  Result := False;
+  if UninstallSilent then Exit;
+  if not (DirExists(ExpandConstant('{userappdata}\Quizi')) or DirExists(ExpandConstant('{userappdata}\MeinQuiz'))) then Exit;
+  Result := MsgBox('Auch deine Quizze und Einstellungen löschen?' + #13#10#13#10 +
+    'Das lässt sich nicht rückgängig machen.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+end;
+
+procedure DeleteData(Folder: String);
+begin
+  if DirExists(Folder) and not DelTree(Folder, True, True, True) then
+    MsgBox('Einige Dateien ließen sich nicht löschen. Du findest sie hier:' + #13#10#13#10 + Folder, mbError, MB_OK);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  DeleteAll: Boolean;
+begin
+  if CurUninstallStep <> usUninstall then Exit;
+  DeleteAll := WantsDataDeleted;
+  { Erst beenden, sonst sind Protokoll und Quizze noch geöffnet. }
+  StopRunning;
+  if DeleteAll then
+  begin
+    DeleteData(ExpandConstant('{userappdata}\Quizi'));
+    DeleteData(ExpandConstant('{userappdata}\MeinQuiz'));
+  end;
 end;
