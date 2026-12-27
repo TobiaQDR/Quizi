@@ -35,7 +35,7 @@ Quizi über das Startmenü öffnen. Das App-Fenster ist Edge ohne Adressleiste; 
 
 ### Statistik
 
-Nach der Siegerehrung führt „Statistik“ Seite für Seite durch die Auswertung. Den Umfang legst du in der Lobby fest:
+Nach der Siegerehrung führt „Statistik“ mit Musik Seite für Seite durch die Auswertung. Der Tonknopf schaltet sie stumm. Den Umfang legst du in der Lobby fest:
 
 - **Ohne:** keine Statistik, auch nicht auf den Handys
 - **Klein:** Verlauf, Tempo, Treffer, Serien, Auf- und Abstieg, schwerste und leichteste Frage, Tabelle

@@ -41,6 +41,16 @@ try {
   for (let i = 0; i < 50 && !(await fetch(`${HOST}/api/app`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
   const host = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, colorScheme: 'light' })).newPage();
   host.on('pageerror', (e) => errors.push(e.message));
+  // Zählt jeden Ton, der geplant wird.
+  await host.addInitScript(() => {
+    const start = OscillatorNode.prototype.start;
+    Object.assign(window, { tones: 0 });
+    OscillatorNode.prototype.start = function (at) {
+      (window as unknown as { tones: number }).tones++;
+      start.call(this, at);
+    };
+  });
+  const tones = () => host.evaluate(() => (window as unknown as { tones: number }).tones);
   await host.goto(HOST);
   await host.getByRole('button', { name: 'Spielen' }).click();
   await host.getByRole('button', { name: 'Verbindung' }).click();
@@ -105,6 +115,7 @@ try {
   await phone.screenshot({ path: path.join(shots, 'statistik-handy.png') });
   assert(await phone.locator('.own-stats > div').count() === 4, 'Handy zeigt die eigenen Werte');
   await host.getByRole('button', { name: 'Statistik' }).click();
+  const quiet = await tones();
   await host.locator('.recap').waitFor();
 
   // Erst einmal zügig durchblättern: Jede Seite muss sofort loslegen und flüssig bleiben.
@@ -132,6 +143,7 @@ try {
     if (!shown || shown > 250 || worst > 250) late.push(`${i}: ${shown}/${worst} ms`);
   }
   assert(late.length === 0, `Seiten wechseln ohne Hänger ${late.join(', ')}`);
+  assert((await tones()) > quiet + 100, 'Während der Statistik läuft Musik');
   await host.keyboard.press('ArrowLeft');
   await host.locator('.recap-progress .seen').nth(total - 1).waitFor({ state: 'detached' });
   assert(true, 'Zurückblättern');
@@ -158,6 +170,9 @@ try {
   await host.getByRole('button', { name: 'Nochmal spielen' }).click();
   await host.locator('.lobby').waitFor();
   assert(await host.locator('.recap').count() === 0, 'Nochmal spielen führt in eine neue Lobby');
+  const after = await tones();
+  await host.waitForTimeout(3000);
+  assert((await tones()) === after, 'Musik endet mit der Statistik');
   assert(await host.getByLabel('Groß', { exact: true }).isChecked(), 'Größe bleibt gemerkt');
   assert(errors.length === 0, `Keine Fehler ${errors.join()}`);
   console.log('\nAlles in Ordnung');

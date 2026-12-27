@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { TYPE_NAMES, type GameStats, type HostPlayer } from '../../shared/types.ts';
 import { Avatar } from '../common/Avatar.tsx';
 import { Count, formatNumber, formatSeconds, Icon } from '../common/ui.tsx';
+import { startRecapMusic } from './sounds.ts';
 import type { DuoPage, Page, Placed, QuestionPage, RankingPage } from './recapPages.ts';
 
 const delay = (ms: number) => ({ animationDelay: `${ms}ms` });
@@ -9,6 +10,16 @@ const delay = (ms: number) => ({ animationDelay: `${ms}ms` });
 /** Statistik nach der Siegerehrung, eine Aussage pro Seite. Geblättert wird in der Fußleiste. */
 export function Recap({ pages, index, stats, players }: { pages: Page[]; index: number; stats: GameStats; players: HostPlayer[] }) {
   const page = pages[index]!;
+  const music = useRef<ReturnType<typeof startRecapMusic>>(undefined);
+  const before = useRef(index);
+  useEffect(() => {
+    music.current = startRecapMusic();
+    return () => music.current!.stop();
+  }, []);
+  useEffect(() => {
+    if (index !== before.current) music.current!.turn(index > before.current);
+    before.current = index;
+  }, [index]);
   return (
     <main className={`recap block b${index % 4}`}>
       <div className="recap-progress" aria-hidden="true">
