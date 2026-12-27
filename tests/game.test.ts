@@ -48,8 +48,24 @@ describe('Ablauf', () => {
     vi.advanceTimersByTime(10_000 + GRACE_MS);
     expect(game.phase).toBe('reveal');
     expect(game.playerState(ids[0]!.playerId)).toMatchObject({ score: 750, result: { answered: false, streak: 0 } });
+    expect(game.hostState().stats).toBeUndefined();
+    expect(game.playerState(ids[0]!.playerId)!.stats).toBeUndefined();
     next();
     expect(game.phase).toBe('podium');
+    expect(game.hostState().stats).toMatchObject({ answers: 2, questions: [{ correct: 1 }, { correct: 0 }] });
+    expect(game.playerState(ids[0]!.playerId)!.stats).toMatchObject({ asked: 2, answered: 1, correct: 1, averageMs: 5000 });
+  });
+
+  it('lässt ohne Statistik auch die Handys ohne Werte', () => {
+    const { game, ids, next } = setup([q({})]);
+    game.setRecap('none');
+    next(); next();
+    game.setRecap('large');
+    game.answer(ids[0]!.playerId, 0, 1);
+    next(); next();
+    expect(game.phase).toBe('podium');
+    expect(game.hostState()).toMatchObject({ recap: 'none', stats: undefined });
+    expect(game.playerState(ids[0]!.playerId)!.stats).toBeUndefined();
   });
 
   it('ignoriert Doppelklicks und startet nicht ohne Spieler', () => {

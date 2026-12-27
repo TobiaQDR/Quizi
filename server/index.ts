@@ -10,7 +10,7 @@ import { Server, type Socket } from 'socket.io';
 import { MAX_AVATAR_BYTES } from '../shared/avatars.ts';
 import { answerSchema, joinSchema, settingsSchema } from '../shared/schema.ts';
 import {
-  quizProblems,
+  quizProblems, recapSize,
   type ConnectionState,
   type HostToServer,
   type PlayerToServer,
@@ -380,6 +380,7 @@ async function main() {
             playerIo.in(playerId).disconnectSockets(false);
           },
         });
+        created.recap = recapSize(data.recap);
         game = created;
         sendHost();
         reply({ ok: true });
@@ -396,6 +397,7 @@ async function main() {
       else if (a.type === 'kick') game.kick(a.playerId);
       else if (a.type === 'lock') game.setLocked(!!a.locked);
       else if (a.type === 'mode') game.setMode(a.mode === 'full' ? 'full' : 'classic');
+      else if (a.type === 'recap') game.setRecap(recapSize(a.recap));
       else if (a.type === 'end') endGame();
     });
 

@@ -17,7 +17,7 @@ let running: ViewTransition | undefined;
  * Führt eine Zustandsänderung als weichen Übergang aus. Änderungen, die währenddessen eintreffen,
  * laufen in derselben Reihenfolge mit, damit nie ein älterer Stand einen neueren überschreibt.
  */
-export function smoothly(update: () => void, animate = true, direction: 'forward' | 'back' | 'none' = 'none') {
+export function smoothly(update: () => void, animate = true, direction: 'forward' | 'back' | 'next' | 'previous' | 'none' = 'none') {
   jobs.push(update);
   if (waiting) return;
   const run = () => {

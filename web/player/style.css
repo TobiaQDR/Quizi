@@ -111,3 +111,8 @@ body { overscroll-behavior: none; }
 .slider-row span:first-child { margin-right: auto; }
 .slider-row span:last-child { margin-left: auto; }
 .slider-row .btn { width: 58px; min-height: 58px; font-size: 1.8rem; }
+
+.own-stats { width: min(100%, 360px); margin: 0.6rem 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.own-stats > div { display: flex; flex-direction: column-reverse; min-width: 0; padding: 0.8rem 0.6rem; border-radius: 18px; background: rgb(0 0 0 / 0.22); animation: appear 500ms var(--glide) backwards; }
+.own-stats dt { font-size: 0.95rem; }
+.own-stats dd { margin: 0; font-size: 1.6rem; font-weight: 800; }

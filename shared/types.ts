@@ -144,6 +144,11 @@ export type Phase = 'lobby' | 'slide' | 'media' | 'intro' | 'answering' | 'revea
 /** classic: Handy zeigt nur Farbflächen. full: Handy zeigt Frage, Antworten und Medien. */
 export type DisplayMode = 'classic' | 'full';
 
+/** Umfang der Statistik nach der Siegerehrung. Bei „Ohne“ bleiben auch die Handys ohne Werte. */
+export const RECAP_NAMES = { none: 'Ohne', small: 'Klein', medium: 'Mittel', large: 'Groß' };
+export type RecapSize = keyof typeof RECAP_NAMES;
+export const recapSize = (value: unknown): RecapSize => (typeof value === 'string' && Object.hasOwn(RECAP_NAMES, value) ? (value as RecapSize) : 'small');
+
 export type MediaView =
   | { kind: 'image' | 'video'; url: string }
   | { kind: 'youtube'; videoId: string; start?: number; end?: number };
@@ -183,6 +188,68 @@ export interface Reveal {
   pin?: { areas: Area[]; answers: (Point & { avatar: string; correct: boolean })[] };
 }
 
+/** Eigene Werte einer Person. Das Handy bekommt sie erst zum Podest. */
+export interface PlayerStats {
+  /** Gestellte Fragen, auch Umfragen und Wortwolken */
+  asked: number;
+  answered: number;
+  /** Gestellte Fragen mit Richtig oder Falsch */
+  scored: number;
+  correct: number;
+  wrong: number;
+  bestStreak: number;
+  /** Längste Serie ohne richtige Antwort */
+  worstStreak: number;
+  averageMs?: number;
+  /** Streuung der Antwortzeiten, ab drei Antworten */
+  spreadMs?: number;
+  /** Meiste Punkte mit einer Frage */
+  bestGain?: { points: number; question: string };
+  /** Schnellste falsche Antwort */
+  hasty?: { ms: number; question: string };
+  /** Schnellste richtige Antwort */
+  fastest?: { ms: number; question: string };
+  /** Antwort mit der geringsten Restzeit */
+  closest?: { ms: number; question: string };
+}
+
+export interface GameStats {
+  answers: number;
+  averageMs?: number;
+  totalMs: number;
+  players: (PlayerStats & {
+    id: string;
+    /** Plätze zwischen dem schlechtesten Stand und dem Ende */
+    climbed: number;
+    /** Plätze zwischen dem besten Stand und dem Ende */
+    dropped: number;
+    /** Punktestand nach jeder gewerteten Frage */
+    scores: number[];
+    /** Punkte aus der ersten und der zweiten Hälfte der gewerteten Fragen */
+    firstHalf: number;
+    secondHalf: number;
+    /** Nach so vielen Fragen auf Platz 1 und auf Platz 2 */
+    ledFor: number;
+    secondFor: number;
+    /** Fragen, die sonst niemand richtig hatte */
+    alone: { count: number; question?: string };
+    /** Einzelauswahlen, bei denen die Mehrheit etwas anderes wählte */
+    against: number;
+    /** Durchschnittliche Abweichung bei Schätzfragen in Prozent der Skala */
+    estimate?: number;
+  })[];
+  /** Nur gewertete Fragen */
+  questions: { number: number; text: string; players: number; correct: number }[];
+  leadChanges: number;
+  /** Die zwei, die am häufigsten gleich geantwortet haben */
+  twins?: { ids: [string, string]; same: number; of: number };
+  /** Falsche Antwort, auf die der größte Anteil hereinfiel */
+  mistake?: { question: string; answer: string; count: number; of: number };
+  /** Frage, bei der im Schnitt am längsten überlegt wurde */
+  slowest?: { question: string; ms: number };
+  specialists: { type: QuestionType; id: string; correct: number; of: number }[];
+}
+
 export interface HostPlayer {
   id: string;
   name: string;
@@ -204,6 +271,7 @@ export interface HostState {
   background?: string;
   pin: string;
   mode: DisplayMode;
+  recap: RecapSize;
   locked: boolean;
   phase: Phase;
   questionIndex: number;
@@ -218,6 +286,8 @@ export interface HostState {
   players: HostPlayer[];
   question?: QuestionView;
   reveal?: Reveal;
+  /** Erst beim Podest */
+  stats?: GameStats;
 }
 
 export interface PlayerResult {
@@ -251,6 +321,8 @@ export interface PlayerState {
   preload?: string[];
   /** Fehlt, wenn es nichts zu werten gab. */
   result?: PlayerResult;
+  /** Erst beim Podest */
+  stats?: PlayerStats;
 }
 
 export type AnswerValue = number | number[] | string | Point;
@@ -276,11 +348,12 @@ export type HostAction =
   | { type: 'kick'; playerId: string }
   | { type: 'lock'; locked: boolean }
   | { type: 'mode'; mode: DisplayMode }
+  | { type: 'recap'; recap: RecapSize }
   | { type: 'end' };
 
 export interface HostToServer {
   create: (
-    data: { quizId: string; mode: DisplayMode },
+    data: { quizId: string; mode: DisplayMode; recap?: RecapSize },
     reply: (r: { ok: true } | { ok: false; error: string }) => void,
   ) => void;
   action: (a: HostAction) => void;

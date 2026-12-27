@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { type ConnectionState, type DisplayMode, type HostPlayer, type HostState, type QuestionView, type Reveal } from '../../shared/types.ts';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { RECAP_NAMES, type ConnectionState, type DisplayMode, type HostPlayer, type HostState, type QuestionView, type RecapSize, type Reveal } from '../../shared/types.ts';
 import { Avatar } from '../common/Avatar.tsx';
 import { Areas, PinImage, placed } from '../common/PinImage.tsx';
 import { GLIDE, reducedMotion, smoothly, useGlidingList } from '../common/motion.ts';
@@ -8,8 +8,10 @@ import { Count, formatNumber, Icon, MediaBox, Shape, SHAPE_NAMES, TimeBar, useRe
 import { socket } from './api.ts';
 import { Cloud } from './Cloud.tsx';
 import { Podium } from './Podium.tsx';
+import { Recap } from './Recap.tsx';
+import { recapPages } from './recapPages.ts';
 import { playEnd, playJoin, playTick, sound } from './sounds.ts';
-import { rememberMode, startGame } from './startGame.ts';
+import { rememberMode, rememberRecap, startGame } from './startGame.ts';
 import { ask, IconButton, Menu, MenuItem, Segmented, toast, toastError } from './widgets.tsx';
 
 /** Eigenes Hintergrundbild, siehe .photo in style.css */
@@ -19,12 +21,35 @@ export function Play({ game, connection }: { game: HostState; connection?: Conne
   const remaining = useRemaining(game.remainingMs, game);
   const [showJoin, setShowJoin] = useState(false);
   const [over, setOver] = useState(false);
+  /** Seite der Statistik. Fehlt, solange das Podest zu sehen ist. */
+  const [page, setPage] = useState<number>();
   const [muted, setMuted] = useState(sound.muted);
   useSounds(game, remaining);
+  const pages = useMemo(() => (game.stats ? recapPages(game.stats, game.players, game.recap) : []), [game]);
+  const last = Math.max(0, pages.length - 1);
+  const recap = game.phase === 'podium' && page !== undefined && pages.length > 0 ? Math.min(page, last) : undefined;
+  const turn = (to: number) => {
+    if (to >= 0 && to <= last) smoothly(() => setPage(to), true, recap === undefined ? 'none' : to > recap ? 'next' : 'previous');
+  };
+  useEffect(() => {
+    if (recap === undefined) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]')) return;
+      if (e.key === 'ArrowRight') turn(recap + 1);
+      else if (e.key === 'ArrowLeft') turn(recap - 1);
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [recap, last]);
 
   const at = { phase: game.phase, questionIndex: game.questionIndex };
   const asking = game.phase === 'media' || game.phase === 'intro' || game.phase === 'answering';
   const running = game.phase !== 'lobby' && game.phase !== 'podium';
+  const again = () => {
+    setOver(false);
+    setPage(undefined);
+    void startGame(game.quizId, game);
+  };
   const end = async () => {
     if (running && !(await ask('Spiel für alle beenden?', 'Beenden', true))) return;
     socket.emit('action', { type: 'end' });
@@ -66,13 +91,16 @@ export function Play({ game, connection }: { game: HostState; connection?: Conne
         />
       ) : game.phase === 'leaderboard' ? (
         <Leaderboard players={game.players} />
+      ) : recap !== undefined ? (
+        <Recap key={game.gameId} pages={pages} index={recap} stats={game.stats!} players={game.players} />
       ) : (
         <Podium players={game.players} title={game.quizTitle} onDone={() => setOver(true)} />
       )}
 
       <footer className="controls">
         {game.phase !== 'podium' && <IconButton icon="exit" label="Spiel beenden" className="plain" onClick={end} />}
-        {game.questionNumber && <span className="num" role="img" aria-label={`Frage ${game.questionNumber} von ${game.questionCount}`}>{game.questionNumber}&nbsp;/&nbsp;{game.questionCount}</span>}
+        {recap !== undefined && <span className="num" role="img" aria-label={`Seite ${recap + 1} von ${pages.length}`}>{recap + 1}&nbsp;/&nbsp;{pages.length}</span>}
+        {game.phase !== 'podium' && game.questionNumber && <span className="num" role="img" aria-label={`Frage ${game.questionNumber} von ${game.questionCount}`}>{game.questionNumber}&nbsp;/&nbsp;{game.questionCount}</span>}
         {asking && <IconButton icon="skip" label="Frage überspringen" className="plain" onClick={() => socket.emit('action', { type: 'skip', ...at })} />}
         <span className="space" />
         {running && <IconButton icon="qr" label={showJoin ? 'Zurück zum Spiel' : 'Beitritt zeigen'} pressed={showJoin} className="plain" onClick={() => smoothly(() => setShowJoin(!showJoin))} />}
@@ -97,10 +125,21 @@ export function Play({ game, connection }: { game: HostState; connection?: Conne
           </button>
         )}
         {/* Erst nach der Enthüllung, damit ein doppelter Klick auf „Weiter“ nicht gleich neu startet. */}
-        {game.phase === 'podium' && over && (
+        {game.phase === 'podium' && over && recap === undefined && (
           <>
             <button className="btn finish" onClick={end}>Zur Übersicht</button>
-            <button className="btn primary next" onClick={() => { setOver(false); void startGame(game.quizId, game); }}>Nochmal spielen</button>
+            {pages.length > 0
+              ? <button className="btn primary next" autoFocus onClick={() => turn(0)}>Statistik</button>
+              : <button className="btn primary next" onClick={again}>Nochmal spielen</button>}
+          </>
+        )}
+        {recap !== undefined && (
+          <>
+            {recap > 0 && <IconButton icon="back" label="Zurück" onClick={() => turn(recap - 1)} />}
+            {recap === last && <button className="btn finish" onClick={end}>Zur Übersicht</button>}
+            <button key={recap === last ? 'again' : 'on'} className="btn primary next" autoFocus={recap < last} onClick={recap === last ? again : () => turn(recap + 1)}>
+              {recap === last ? 'Nochmal spielen' : 'Weiter'}
+            </button>
           </>
         )}
       </footer>
@@ -153,6 +192,10 @@ function Lobby({ game, connection }: { game: HostState; connection?: ConnectionS
     setUseLan(false);
     socket.emit('restartTunnel');
   };
+  const setRecap = (recap: RecapSize) => {
+    rememberRecap(recap);
+    socket.emit('action', { type: 'recap', recap });
+  };
   const setMode = (mode: DisplayMode) => {
     rememberMode(mode);
     socket.emit('action', { type: 'mode', mode });
@@ -195,7 +238,10 @@ function Lobby({ game, connection }: { game: HostState; connection?: ConnectionS
       </section>
 
       {game.phase === 'lobby' && (
-        <Segmented label="Auf den Handys" value={game.mode} options={[['classic', 'Nur Antworten'], ['full', 'Frage + Antworten']]} onChange={setMode} />
+        <div className="lobby-options">
+          <Segmented label="Auf den Handys" value={game.mode} options={[['classic', 'Nur Antworten'], ['full', 'Frage + Antworten']]} onChange={setMode} />
+          <Segmented label="Statistik am Ende" value={game.recap} options={Object.entries(RECAP_NAMES) as [RecapSize, string][]} onChange={setRecap} />
+        </div>
       )}
 
       <section className={`names ${game.players.length > 24 ? 'many' : ''}`} aria-label="Spieler">

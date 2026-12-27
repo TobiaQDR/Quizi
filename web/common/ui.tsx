@@ -90,8 +90,12 @@ export function Confetti() {
 
 export const formatNumber = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 6 });
 
+/** Sekunden mit fester Zahl von Nachkommastellen, damit beim Zählen nichts springt. */
+export const formatSeconds = (seconds: number, digits = 1) =>
+  `${seconds.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits })}\u00a0s`;
+
 /** Punktzahl, die vom vorherigen Wert hochzählt. */
-export function Count({ value, from }: { value: number; from?: number }) {
+export function Count({ value, from, digits = 0, format = formatNumber }: { value: number; from?: number; digits?: number; format?: (n: number) => string }) {
   const box = useRef<HTMLSpanElement>(null);
   const shown = useRef(from ?? value);
   useEffect(() => {
@@ -100,8 +104,8 @@ export function Count({ value, from }: { value: number; from?: number }) {
     let frame = 0;
     const step = () => {
       const t = reducedMotion() ? 1 : Math.min(1, (performance.now() - began) / 900);
-      shown.current = Math.round(start + (value - start) * (1 - (1 - t) ** 4));
-      box.current!.textContent = formatNumber(shown.current);
+      shown.current = Number((start + (value - start) * (1 - (1 - t) ** 4)).toFixed(digits));
+      box.current!.textContent = format(shown.current);
       if (t < 1) frame = requestAnimationFrame(step);
     };
     step();

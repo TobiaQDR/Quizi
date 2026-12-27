@@ -3,9 +3,9 @@ import { Logo } from '../common/Logo.tsx';
 import { io, type Socket } from 'socket.io-client';
 import { randomAvatar } from '../../shared/avatars.ts';
 import { ceremonyLength } from '../../shared/ceremony.ts';
-import { type AnswerValue, type JoinReply, type PlayerState, type PlayerToServer, type ServerToPlayer } from '../../shared/types.ts';
+import { type AnswerValue, type JoinReply, type PlayerState, type PlayerStats, type PlayerToServer, type ServerToPlayer } from '../../shared/types.ts';
 import { smoothly, stopTransition } from '../common/motion.ts';
-import { Confetti, Count, formatNumber, MediaBox, TimeBar, useRemaining, Icon, type IconName } from '../common/ui.tsx';
+import { Confetti, Count, formatNumber, formatSeconds, MediaBox, TimeBar, useRemaining, Icon, type IconName } from '../common/ui.tsx';
 import { Avatar } from '../common/Avatar.tsx';
 import { Answers } from './Answers.tsx';
 import { AvatarPicker } from './AvatarPicker.tsx';
@@ -247,13 +247,14 @@ function Join({ error, busy, picker, onJoin }: { error: string; busy: boolean; p
   );
 }
 
-const Message = ({ title, text, icon, picture, color = 0, party, onAgain }: { title: string; picture?: ReactNode; party?: boolean; text?: string; icon?: IconName; color?: number; onAgain?: () => void }) => (
+const Message = ({ title, text, icon, picture, color = 0, party, children, onAgain }: { title: string; picture?: ReactNode; party?: boolean; children?: ReactNode; text?: string; icon?: IconName; color?: number; onAgain?: () => void }) => (
   <div className={`message block b${color}`}>
     {party && <Confetti />}
     {picture}
     {icon && <span className="badge"><Icon name={icon} /></span>}
     <h1>{title}</h1>
     {text && <p className="pill">{text}</p>}
+    {children}
     {onAgain && <button className="btn" onClick={onAgain}>Neues Spiel</button>}
   </div>
 );
@@ -287,8 +288,27 @@ function Screen({ state, picker, final, onAgain }: { state: PlayerState; picker:
       return <Result state={state} />;
     case 'podium':
       if (!final) return <Message color={1} title="Und gewonnen hat…" />;
-      return <Message party={state.rank! <= 3 && state.score > 0} color={1} picture={<Avatar value={state.avatar} />} title={`Platz ${state.rank}`} text={`${formatNumber(state.score)} Punkte`} onAgain={onAgain} />;
+      return (
+        <Message party={state.rank! <= 3 && state.score > 0} color={1} picture={<Avatar value={state.avatar} />} title={`Platz ${state.rank}`} text={`${formatNumber(state.score)} Punkte`} onAgain={onAgain}>
+          {state.stats && state.stats.answered > 0 && <OwnStats stats={state.stats} />}
+        </Message>
+      );
   }
+}
+
+/** Die eigenen Werte. Wer worin vorn liegt, zeigt nur der große Bildschirm. */
+function OwnStats({ stats: s }: { stats: PlayerStats }) {
+  const facts = [
+    s.scored > 0 && { label: 'Richtig', value: `${s.correct}\u00a0/\u00a0${s.scored}` },
+    s.averageMs !== undefined && { label: 'Pro Antwort', value: formatSeconds(s.averageMs / 1000) },
+    s.scored > 0 && { label: 'Längste Serie', value: formatNumber(s.bestStreak) },
+    s.fastest && { label: 'Schnellster Treffer', value: formatSeconds(s.fastest.ms / 1000, 2) },
+  ].filter((f) => !!f);
+  return (
+    <dl className="own-stats">
+      {facts.map((f, i) => <div key={f.label} style={{ animationDelay: `${500 + i * 100}ms` }}><dt>{f.label}</dt><dd className="num">{f.value}</dd></div>)}
+    </dl>
+  );
 }
 
 const pointsLabel = (p: 0 | 1 | 2) => (p === 2 ? 'Doppelte Punkte' : p === 0 ? 'Ohne Punkte' : undefined);

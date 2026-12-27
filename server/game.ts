@@ -13,12 +13,15 @@ import {
   type HostState,
   type Phase,
   type PlayerState,
+  type GameStats,
   type Question,
   type QuestionView,
   type Quiz,
+  type RecapSize,
   type Reveal,
 } from '../shared/types.ts';
 import { fold, scoreAnswer, type Score } from './scoring.ts';
+import { gameStats, playerStats, type Round } from './stats.ts';
 
 export const INTRO_MS = 5000;
 /** So lange wartet die Lesezeit höchstens zusätzlich auf Handys, die noch Bilder laden. */
@@ -88,6 +91,7 @@ export class Game {
   readonly pin = String(randomInt(100000, 1000000));
   readonly quiz: Quiz;
   mode: DisplayMode;
+  recap: RecapSize = 'small';
   phase: Phase = 'lobby';
   locked = false;
   /** Nach einem Tunnel-Neustart oder Wechsel ins WLAN kennt der Browser den Schlüssel nicht mehr: Name genügt dann. */
@@ -95,6 +99,8 @@ export class Game {
 
   private readonly hooks: GameHooks;
   private readonly players = new Map<string, Player>();
+  private readonly rounds: Round[] = [];
+  private stats?: GameStats;
   private index = -1;
   private phaseStart = 0;
   private phaseDuration = 0;
@@ -201,6 +207,7 @@ export class Game {
   kick(playerId: string) {
     this.pictures.delete(this.players.get(playerId)?.avatar ?? '');
     if (!this.players.delete(playerId)) return;
+    this.stats = undefined;
     this.hooks.onKick(playerId);
     this.hooks.onChange('all');
     this.finishIfAllAnswered();
@@ -215,6 +222,12 @@ export class Game {
     if (this.phase !== 'lobby') return;
     this.mode = mode;
     this.hooks.onChange('all');
+  }
+
+  setRecap(recap: RecapSize) {
+    if (this.phase !== 'lobby') return;
+    this.recap = recap;
+    this.hooks.onChange('host');
   }
 
   addRtt(playerId: string, ms: number) {
@@ -411,6 +424,15 @@ export class Game {
       p.score += score.points;
       p.streak = score.correct ? p.streak + 1 : 0;
     }
+    this.rounds.push({
+      number: this.questionNumber()!,
+      text: q.text,
+      type: q.type,
+      limitMs: this.phaseDuration,
+      choices: q.choices.map((c, i) => ({ text: c.text || `Bild ${i + 1}`, correct: c.correct })),
+      slider: q.slider,
+      plays: new Map([...this.players.values()].map((p) => [p.id, { value: p.answer?.value, elapsedMs: p.answer?.elapsedMs, correct: !!p.result?.correct, score: p.score }])),
+    });
     this.setPhase('reveal');
   }
 
@@ -557,6 +579,7 @@ export class Game {
       background: this.quiz.background && `/api/quizzes/${this.quiz.id}/media/${this.quiz.background}`,
       pin: this.pin,
       mode: this.mode,
+      recap: this.recap,
       locked: this.locked,
       phase: this.phase,
       questionIndex: this.index,
@@ -576,6 +599,7 @@ export class Game {
           })
         : undefined,
       reveal: this.phase === 'reveal' ? this.reveal() : undefined,
+      stats: this.phase === 'podium' && this.recap !== 'none' ? (this.stats ??= gameStats(this.rounds, [...this.players.keys()])) : undefined,
     };
   }
 
@@ -621,6 +645,7 @@ export class Game {
               ahead: ahead && !secret ? { name: ahead.name, points: ahead.score - p.score } : undefined,
             }
           : undefined,
+      stats: this.phase === 'podium' && this.recap !== 'none' ? playerStats(this.rounds, p.id) : undefined,
     };
   }
 }

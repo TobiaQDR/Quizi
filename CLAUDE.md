@@ -18,7 +18,7 @@ Node 24 or newer. There is no lint script.
 | `npm start` | Runs `dist/server.cjs` |
 | `npm run package` | tools + build + `release/Quizi-Setup.exe`; Windows x64 only |
 | `node scripts/e2e.ts [screenshot-dir]` | Full game in real Edge, in both display modes |
-| `node scripts/e2e-types.ts`, `e2e-search.ts`, `e2e-app.ts`, `e2e-wlan.ts` | Typed answers, pins, polls, word clouds and slides; image search with mocked services; app window, quitting and `.quiz` files; fallback from tunnel to WLAN |
+| `node scripts/e2e-types.ts`, `e2e-stats.ts`, `e2e-search.ts`, `e2e-app.ts`, `e2e-wlan.ts` | Typed answers, pins, polls, word clouds and slides; statistics after the podium; image search with mocked services; app window, quitting and `.quiz` files; fallback from tunnel to WLAN |
 | `npm run loadtest -- --local` | 50 simulated players; without `--local` through the real tunnel |
 
 - There is no dev server. The e2e scripts, the load test and `npm start` all run `dist/`, so run `npm run build` after every change.
@@ -61,11 +61,15 @@ Other points that span files:
 
 `shared/types.ts` defines all socket messages and states. `shared/schema.ts` holds the zod schemas, from which the quiz types are inferred. The quiz schema is deliberately lenient because the editor autosaves unfinished questions; whether a quiz can be played is decided by `questionProblems()` in `types.ts`. `types.ts` may import `schema.ts` only as types, otherwise zod ends up in the player bundle; shared constants such as `MAX_TYPED` therefore live in `types.ts`.
 
-A new question type touches: the enum in `schema.ts`; `TYPE_NAMES`, `playable()`, `questionProblems()` and `isScored()` in `types.ts`; `scoreAnswer()`; `toOriginal()`, `reveal()` and `solution()` in `game.ts`; `kahootImport.ts`; an icon of the same name in `web/common/ui.tsx`; `withType()` and `Canvas` in `Editor.tsx`; `QuestionStage` in `Play.tsx`; `Answers.tsx`; `scripts/e2e-types.ts`. Older versions cannot open quizzes that use it.
+A new question type touches: the enum in `schema.ts`; `TYPE_NAMES`, `playable()`, `questionProblems()` and `isScored()` in `types.ts`; `scoreAnswer()`; `toOriginal()`, `reveal()` and `solution()` in `game.ts`; `kahootImport.ts`; an icon of the same name in `web/common/ui.tsx`; `withType()` and `Canvas` in `Editor.tsx`; `QuestionStage` in `Play.tsx`; `answerKey()`, `single()` and `findMistake()` in `stats.ts`; `Answers.tsx`; `scripts/e2e-types.ts`. Older versions cannot open quizzes that use it.
 
 ### Award ceremony timing
 
 `shared/ceremony.ts` computes when each bar stops. `web/host/Podium.tsx` (animation), `web/host/ceremonySound.ts` (WebAudio, generated without audio files) and `web/player/App.tsx` (delay before showing the own rank) all depend on it. The total length must depend only on the number of players, because that is all a phone knows.
+
+### Statistics after the ceremony
+
+`finishQuestion()` records a `Round` per played question (skipped questions and slides are not recorded). `server/stats.ts` turns the rounds into `stats`, which is only part of the state in `podium`: the host gets everything (cached, since comparing all pairs of players is not free), a phone only its own values. `web/host/recapPages.ts` decides which pages a game yields and drops those without a clear statement (everyone tied, a single player); each page has a level, compared with the size chosen in the lobby (`RecapSize`; `none` withholds `stats` from phones too); `Recap.tsx` renders them. Paging is local to the host window, there is no server phase for it. Only the content (`recap-page`) slides between pages, the coloured background cross-fades.
 
 ### Storage
 

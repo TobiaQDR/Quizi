@@ -11,6 +11,7 @@ Eigene Quizze auf deinem PC, eine Alternative zu Kahoot. Alle spielen mit dem Ha
 
 - Zehn Typen: Single und Multiple Choice, Wahr oder falsch, Reihenfolge, Schätzfrage, Antwort eintippen, Pin setzen, Umfrage, Wortwolke und Info-Folie
 - Bilder, GIFs, Videos, YouTube und Musik
+- Statistik nach der Siegerehrung: wer am schnellsten, am langsamsten, am treffsichersten oder am häufigsten daneben war, dazu Fotofinish, Seelenverwandte und mehr
 - Import öffentlicher Kahoots per Link
 - Helles und dunkles Design
 
@@ -31,6 +32,17 @@ Quizi über das Startmenü öffnen. Das App-Fenster ist Edge ohne Adressleiste; 
 **Backup:** den Ordner `%APPDATA%\Quizi\quizzes` kopieren. Er liegt getrennt vom Programm.
 
 **Bei Problemen:** Das Protokoll steht in `%APPDATA%\Quizi\quizi.log`.
+
+### Statistik
+
+Nach der Siegerehrung führt „Statistik“ Seite für Seite durch die Auswertung. Den Umfang legst du in der Lobby fest:
+
+- **Ohne:** keine Statistik, auch nicht auf den Handys
+- **Klein:** Verlauf, Tempo, Treffer, Serien, Auf- und Abstieg, schwerste und leichteste Frage, Tabelle
+- **Mittel:** zusätzlich Fotofinish, Schnellschuss, Einzelkämpfer, Seelenverwandte und der beliebteste Irrtum
+- **Groß:** alles, was das Spiel hergibt
+
+Seiten ohne Aussage fallen weg, zum Beispiel wenn alle gleichauf liegen.
 
 ### Hell und dunkel
 
@@ -78,6 +90,7 @@ npm start
 | `npm run check`, `npm test` | Typen und Tests |
 | `node scripts/e2e.ts` | Durchlauf im echten Browser (Edge) |
 | `node scripts/e2e-types.ts` | Antwort eintippen, Pin setzen, Umfrage, Wortwolke und Info-Folie im Browser |
+| `node scripts/e2e-stats.ts` | Statistik nach der Siegerehrung mit zwölf Spielern |
 | `node scripts/e2e-search.ts` | Bilder- und GIF-Suche mit nachgebauten Diensten |
 | `node scripts/e2e-app.ts` | App-Fenster, Beenden, Doppelklick auf `.quiz` |
 | `node scripts/e2e-wlan.ts` | Wechsel vom Tunnel ins WLAN |
