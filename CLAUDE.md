@@ -59,7 +59,9 @@ Other points that span files:
 - `playable()` strips leftovers of other question types (choices, accepted answers, pin areas) before a game starts. A `pin` question sends its image to phones even in `classic` mode, because players tap on it; the correct area only ever goes to the host.
 - Points are pure functions in `server/scoring.ts`; the rules are described in the README.
 
-`shared/types.ts` defines all socket messages and states. `shared/schema.ts` holds the zod schemas, from which the quiz types are inferred. The quiz schema is deliberately lenient because the editor autosaves unfinished questions; whether a quiz can be played is decided by `questionProblems()` in `types.ts`.
+`shared/types.ts` defines all socket messages and states. `shared/schema.ts` holds the zod schemas, from which the quiz types are inferred. The quiz schema is deliberately lenient because the editor autosaves unfinished questions; whether a quiz can be played is decided by `questionProblems()` in `types.ts`. `types.ts` may import `schema.ts` only as types, otherwise zod ends up in the player bundle; shared constants such as `MAX_TYPED` therefore live in `types.ts`.
+
+A new question type touches: the enum in `schema.ts`; `TYPE_NAMES`, `playable()`, `questionProblems()` and `isScored()` in `types.ts`; `scoreAnswer()`; `toOriginal()`, `reveal()` and `solution()` in `game.ts`; `kahootImport.ts`; an icon of the same name in `web/common/ui.tsx`; `withType()` and `Canvas` in `Editor.tsx`; `QuestionStage` in `Play.tsx`; `Answers.tsx`; `scripts/e2e-types.ts`. Older versions cannot open quizzes that use it.
 
 ### Award ceremony timing
 
@@ -75,6 +77,7 @@ Quizzes are plain files in `%APPDATA%\Quizi\quizzes\<id>\` (`quiz.json` + `media
 
 - Motion goes through `web/common/motion.ts`: `smoothly()` wraps state changes in a View Transition and queues them. The easing curves exist both there and as `--glide`/`--spring` in `base.css`. Answer tiles must be tappable immediately, so entering `answering` skips the transition.
 - `web/common/Youtube.tsx` hides video titles by making the iframe taller than its clipped 16:9 box and covering it whenever the video is not playing. The box must stay exactly 16:9, otherwise the title bar becomes visible.
+- CSS is global per app: class names must be unique, and short ones are taken (`.top` is the host header, `.bar` the player header and the podium columns).
 
 ### External services
 
@@ -89,4 +92,4 @@ Quizzes are plain files in `%APPDATA%\Quizi\quizzes\<id>\` (`quiz.json` + `media
 
 - Light and dark theme: all colours are variables in `base.css`, switched by `data-theme` on `<html>` (`web/common/theme.ts`, plus an inline script in both `index.html` against flashing). Never write `#fff` or `--ink` out of habit: surfaces are `--canvas`, text on yellow or white is `--night`, backgrounds under white text are `--good-fill`/`--bad-fill`, text on `--ink` is `--on-ink`.
 - Minimal and colourful, without explanatory texts in the UI. No Kahoot logo, name or music.
-- Host screens must fit without scrolling on a projector, and also work over a user-supplied background picture (`.photo` in `web/host/style.css`).
+- Host screens must fit without scrolling on a projector, and also work over a user-supplied background picture (`.photo` in `web/host/style.css`). Player input of any length must fit too; `Cloud.tsx` and `Typed` in `Play.tsx` shrink their text for that.
